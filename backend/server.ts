@@ -40,7 +40,11 @@ let isMongoConnected = false;
 let mongoConnectPromise: Promise<void> | null = null;
 let lastMongoError: string | null = null;
 
-const connectMongoDB = async () => {
+// How long write paths (register, analysis save) wait for MongoDB before giving up.
+// Render's free tier cold-starts slowly, and the old 2.5s limit made saves get silently skipped.
+const MONGO_WAIT_MS = 8000;
+
+const connectMongoDB = async (waitMs = 2500) => {
   const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri || mongoUri.includes("<db_password>")) {
     lastMongoError = "MONGODB_URI is not set";
@@ -53,8 +57,8 @@ const connectMongoDB = async () => {
   try {
     if (!mongoConnectPromise) {
       mongoConnectPromise = mongoose.connect(mongoUri, {
-        serverSelectionTimeoutMS: 3000,
-        connectTimeoutMS: 3000,
+        serverSelectionTimeoutMS: MONGO_WAIT_MS,
+        connectTimeoutMS: MONGO_WAIT_MS,
       }).then(() => {
         isMongoConnected = true;
         lastMongoError = null;
@@ -67,7 +71,7 @@ const connectMongoDB = async () => {
     }
     await Promise.race([
       mongoConnectPromise,
-      new Promise((resolve) => setTimeout(resolve, 2500))
+      new Promise((resolve) => setTimeout(resolve, waitMs))
     ]);
   } catch (err) {
     console.warn("MongoDB connection check failed:", err);
@@ -101,6 +105,23 @@ const AnalysisSchema = new mongoose.Schema({
 
 const MongoUser = mongoose.models.User || mongoose.model("User", UserSchema);
 const MongoAnalysis = mongoose.models.ResumeAnalysis || mongoose.model("ResumeAnalysis", AnalysisSchema);
+
+// Insert the user into MongoDB if it is not there yet (safe to call repeatedly).
+// Returns true when MongoDB holds the user afterwards.
+const persistUserToMongo = async (user: { id: string; name: string; email: string; password?: string }): Promise<boolean> => {
+  if (mongoose.connection.readyState !== 1) return false;
+  try {
+    await MongoUser.updateOne(
+      { email: user.email } as any,
+      { $setOnInsert: { id: user.id, name: user.name, password: user.password, createdAt: new Date() } } as any,
+      { upsert: true }
+    );
+    return true;
+  } catch (err) {
+    console.error("Error saving user to MongoDB:", err);
+    return false;
+  }
+};
 
 const DEFAULT_AI_MODEL = process.env.AI_MODEL || "gemini-4-hydrogen";
 
@@ -297,11 +318,13 @@ app.post("/api/auth/login", async (req, res) => {
   }
 
   let existing = registeredUsersStore.find((u) => u.email.toLowerCase().trim() === normalizedEmail);
+  let existsInMongo = false;
 
   if (!existing && mongoose.connection.readyState === 1) {
     try {
       const dbUser = await MongoUser.findOne({ email: normalizedEmail } as any);
       if (dbUser) {
+        existsInMongo = true;
         existing = {
           id: dbUser.id,
           name: dbUser.name,
@@ -324,6 +347,16 @@ app.post("/api/auth/login", async (req, res) => {
     res.status(401).json({ error: "Incorrect password. Please check your password and try again." });
     return;
   }
+
+  // Accounts created while MongoDB was unreachable only exist in server memory/disk.
+  // Copy them into MongoDB in the background so login itself never waits on the database.
+  if (!existsInMongo) {
+    const userToSave = existing;
+    connectMongoDB(MONGO_WAIT_MS)
+      .then(() => persistUserToMongo(userToSave))
+      .catch(() => {});
+  }
+
   res.json({
     token: "mock-jwt-token-" + Date.now(),
     user: {
@@ -381,7 +414,7 @@ app.post("/api/auth/update-profile", async (req, res) => {
 
 app.post("/api/auth/register", async (req, res) => {
   try {
-    await connectMongoDB();
+    await connectMongoDB(MONGO_WAIT_MS);
     const { name, email, password } = req.body || {};
     if (!email || !name) {
       res.status(400).json({ error: "Name and Email are required" });
@@ -413,16 +446,14 @@ app.post("/api/auth/register", async (req, res) => {
     registeredUsersStore.push(newUser);
     saveRegisteredUsersToDisk(registeredUsersStore);
 
-    if (mongoose.connection.readyState === 1) {
-      try {
-        await MongoUser.create(newUser);
-      } catch (err) {
-        console.error("Error saving user to MongoDB:", err);
-      }
+    const savedToDatabase = await persistUserToMongo(newUser);
+    if (!savedToDatabase) {
+      console.warn("User registered but NOT saved to MongoDB:", lastMongoError || "connection not ready");
     }
 
     res.json({
       message: "Registration successful! Please sign in with your email and password.",
+      savedToDatabase,
       user: {
         id: newUser.id,
         name: newUser.name,
@@ -438,7 +469,7 @@ app.post("/api/auth/register", async (req, res) => {
 // Resume Analysis Endpoint
 app.post("/api/analyze-resume", async (req, res) => {
   try {
-    const { resumeText, fileName, targetRole, targetSeniority, jobDescription } = req.body;
+    const { resumeText, fileName, targetRole, targetSeniority, jobDescription, userId } = req.body;
 
     if (!resumeText || typeof resumeText !== "string" || resumeText.trim().length < 20) {
       res.status(400).json({ error: "Please provide a valid resume with at least 20 characters." });
@@ -601,10 +632,15 @@ Return a valid JSON object matching this schema strictly:
       result = generateFallbackAnalysis({ resumeText, fileName, targetRole, targetSeniority, jobDescription });
     }
 
+    // Wait for MongoDB here (after the AI call, so the connection attempt overlaps with it)
+    // instead of silently skipping the save when the connection is still warming up.
+    await connectMongoDB(MONGO_WAIT_MS);
+    let savedToDatabase = false;
     if (mongoose.connection.readyState === 1) {
       try {
         await MongoAnalysis.create({
           id: result.id,
+          userId: typeof userId === "string" ? userId : undefined,
           createdAt: result.createdAt,
           fileName: result.fileName,
           resumeText: result.resumeText,
@@ -617,12 +653,15 @@ Return a valid JSON object matching this schema strictly:
           overallSummary: result.overallSummary,
           analysisData: result,
         });
+        savedToDatabase = true;
       } catch (dbErr) {
         console.error("Error saving analysis to MongoDB:", dbErr);
       }
+    } else {
+      console.warn("Analysis NOT saved to MongoDB:", lastMongoError || "connection not ready");
     }
 
-    res.json(result);
+    res.json({ ...result, savedToDatabase });
   } catch (error: any) {
     console.error("Error in /api/analyze-resume, sending fallback:", error);
     try {
