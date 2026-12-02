@@ -303,6 +303,10 @@ app.post("/api/auth/login", async (req, res) => {
   }
   const normalizedEmail = email.toLowerCase().trim();
   const normalizedPassword = password ? String(password).trim() : "";
+  if (!normalizedPassword) {
+    res.status(400).json({ error: "Password is required" });
+    return;
+  }
 
   // Refresh registered users from disk in case updated on another process/instance
   const diskUsers = loadRegisteredUsersFromDisk();
@@ -343,7 +347,11 @@ app.post("/api/auth/login", async (req, res) => {
     res.status(401).json({ error: "Account not found for this email. Please register first on the Register tab!" });
     return;
   }
-  if (normalizedPassword && existing.password && String(existing.password).trim() !== normalizedPassword) {
+  if (!existing.password || !String(existing.password).trim()) {
+    res.status(401).json({ error: "This account has no password set. Please register again with the same email to set a password." });
+    return;
+  }
+  if (String(existing.password).trim() !== normalizedPassword) {
     res.status(401).json({ error: "Incorrect password. Please check your password and try again." });
     return;
   }
@@ -421,19 +429,47 @@ app.post("/api/auth/register", async (req, res) => {
       return;
     }
     const normalizedEmail = email.toLowerCase().trim();
+    const normalizedPassword = typeof password === "string" ? password.trim() : "";
+    if (!normalizedPassword) {
+      res.status(400).json({ error: "Password is required" });
+      return;
+    }
 
-    let existing = registeredUsersStore.find((u) => u.email === normalizedEmail);
+    let existing: { id: string; name: string; email: string; password?: string } | undefined =
+      registeredUsersStore.find((u) => u.email === normalizedEmail);
 
     if (!existing && mongoose.connection.readyState === 1) {
       try {
         const dbUser = await MongoUser.findOne({ email: normalizedEmail } as any);
-        if (dbUser) existing = { id: dbUser.id, name: dbUser.name, email: dbUser.email };
+        if (dbUser) existing = { id: dbUser.id, name: dbUser.name, email: dbUser.email, password: dbUser.password };
       } catch (err) {
         console.error("Error checking Mongo user:", err);
       }
     }
 
     if (existing) {
+      if (!existing.password || !String(existing.password).trim()) {
+        // Old account that was created without a password (it could be opened with ANY password).
+        // Registering again with the same email gives it a real password from now on.
+        existing.password = normalizedPassword;
+        if (!registeredUsersStore.includes(existing)) registeredUsersStore.push(existing);
+        saveRegisteredUsersToDisk(registeredUsersStore);
+        let savedToDatabase = false;
+        if (mongoose.connection.readyState === 1) {
+          try {
+            await MongoUser.updateOne({ email: normalizedEmail } as any, { $set: { password: normalizedPassword } } as any);
+            savedToDatabase = true;
+          } catch (err) {
+            console.error("Error saving password to MongoDB:", err);
+          }
+        }
+        res.json({
+          message: "Password set for your existing account. Please sign in with your email and password.",
+          savedToDatabase,
+          user: { id: existing.id, name: existing.name, email: existing.email },
+        });
+        return;
+      }
       res.status(400).json({ error: "An account with this email already exists. Please sign in." });
       return;
     }
@@ -441,7 +477,7 @@ app.post("/api/auth/register", async (req, res) => {
       id: "usr-" + Date.now(),
       name,
       email: normalizedEmail,
-      password,
+      password: normalizedPassword,
     };
     registeredUsersStore.push(newUser);
     saveRegisteredUsersToDisk(registeredUsersStore);
