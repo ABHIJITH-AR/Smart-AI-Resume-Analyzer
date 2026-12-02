@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, CheckCircle2, ArrowRight, Upload, Zap, BarChart2, ShieldCheck, FileCheck } from 'lucide-react';
+import { Sparkles, ArrowRight, Upload, Zap, BarChart2, ShieldCheck, FileCheck } from 'lucide-react';
 import { SAMPLE_RESUMES, SampleResume } from '../data/sampleResumes';
 
 interface HeroProps {
@@ -9,39 +9,38 @@ interface HeroProps {
 
 export const Hero: React.FC<HeroProps> = ({ onStartAnalysis, onSelectSample }) => {
   return (
-    <section className="relative overflow-hidden pt-12 pb-16 lg:pt-20 lg:pb-28 bg-black transition-colors duration-300">
-      {/* Background Decorative Blur Orbs */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-[#0877ff]/15 rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="absolute top-10 left-10 w-72 h-72 bg-[#0877ff]/10 rounded-full blur-2xl pointer-events-none -z-10" />
-      <div className="absolute bottom-10 right-10 w-80 h-80 bg-blue-600/10 rounded-full blur-2xl pointer-events-none -z-10" />
+    <section className="relative overflow-hidden pt-12 pb-16 lg:pt-20 lg:pb-24 bg-[#000000] transition-colors duration-300">
+      {/* Blurred blue glow circles */}
+      <div className="absolute top-1/4 left-1/3 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[280px] bg-[#3b82f6]/12 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/3 right-1/4 w-[320px] h-[220px] bg-[#2563eb]/12 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         {/* Top Feature Pill */}
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#0d0d0d] border border-[#0877ff]/30 shadow-sm backdrop-blur-md mb-8 transition-transform hover:scale-105">
-          <Sparkles className="w-4 h-4 text-[#0877ff] animate-spin" style={{ animationDuration: '6s' }} />
-          <span className="text-xs sm:text-sm font-semibold text-[#0877ff]">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0d0d0d] border border-[#262626] shadow-sm mb-8">
+          <Sparkles className="w-3.5 h-3.5 text-[#3b82f6] animate-spin" style={{ animationDuration: '6s' }} />
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
             Next-Gen AI ATS Intelligence
           </span>
         </div>
 
         {/* Hero Heading */}
-        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-[1.15]">
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#ffffff] max-w-4xl mx-auto leading-[1.15]">
           Smart AI{' '}
-          <span className="text-[#0877ff]">
+          <span className="text-[#3b82f6]">
             Resume Analyzer
           </span>
         </h1>
 
         {/* Subtitle */}
-        <p className="mt-6 text-lg sm:text-xl text-slate-300 max-w-3xl mx-auto font-normal leading-relaxed">
+        <p className="mt-6 text-lg sm:text-xl text-slate-400 max-w-3xl mx-auto font-normal leading-relaxed">
           Upload your resume and receive instant AI-powered insights, ATS score, skill analysis, and personalized improvement suggestions.
         </p>
 
-        {/* Primary CTA Buttons */}
+        {/* Primary CTA Button */}
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 max-w-md mx-auto">
           <button
             onClick={onStartAnalysis}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-base font-bold text-white bg-[#0877ff] hover:bg-[#0062d6] shadow-lg shadow-[#0877ff]/25 active:scale-95 transition-all group cursor-pointer"
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-base font-bold text-white bg-[#2563eb] hover:bg-[#1d4ed8] shadow-lg shadow-[#2563eb]/25 active:scale-95 transition-all group cursor-pointer"
           >
             <Upload className="w-5 h-5 group-hover:-translate-y-0.5 transition-transform text-white" />
             <span>Analyze Resume</span>
@@ -59,9 +58,9 @@ export const Hero: React.FC<HeroProps> = ({ onStartAnalysis, onSelectSample }) =
               <button
                 key={sample.id}
                 onClick={() => onSelectSample(sample)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#0d0d0d] hover:bg-[#171717] text-slate-200 border border-[#262626] shadow-sm transition-all hover:scale-105 hover:border-[#0877ff]/50 cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#0d0d0d] hover:bg-[#171717] text-[#f8fafc] border border-[#262626] shadow-sm transition-all hover:scale-105 hover:border-[#3b82f6]/50 cursor-pointer"
               >
-                <FileCheck className="w-3.5 h-3.5 text-[#0877ff]" />
+                <FileCheck className="w-3.5 h-3.5 text-[#3b82f6]" />
                 <span>{sample.title}</span>
               </button>
             ))}
@@ -70,35 +69,35 @@ export const Hero: React.FC<HeroProps> = ({ onStartAnalysis, onSelectSample }) =
 
         {/* Feature Highlights Banner Cards */}
         <div className="mt-14 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl mx-auto">
-          <div className="p-4 rounded-2xl bg-[#0d0d0d] backdrop-blur-md border border-[#262626] text-left space-y-2 shadow-sm hover:border-[#0877ff]/40 transition-colors">
-            <div className="w-8 h-8 rounded-lg bg-[#0877ff]/15 flex items-center justify-center text-[#0877ff]">
+          <div className="p-5 rounded-2xl bg-[#0d0d0d] hover:bg-[#171717] border border-[#262626] hover:border-[#3b82f6]/40 text-left space-y-2 shadow-sm transition-all">
+            <div className="w-8 h-8 rounded-lg bg-[#3b82f6]/15 flex items-center justify-center text-[#3b82f6]">
               <Zap className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-bold text-white">ATS Match Engine</h3>
+            <h3 className="text-sm font-extrabold text-[#ffffff]">ATS Match Engine</h3>
             <p className="text-xs text-slate-400">0-100 compatibility score calculated against real HR filters.</p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#0d0d0d] backdrop-blur-md border border-[#262626] text-left space-y-2 shadow-sm hover:border-[#0877ff]/40 transition-colors">
-            <div className="w-8 h-8 rounded-lg bg-[#0877ff]/15 flex items-center justify-center text-[#0877ff]">
+          <div className="p-5 rounded-2xl bg-[#0d0d0d] hover:bg-[#171717] border border-[#262626] hover:border-[#3b82f6]/40 text-left space-y-2 shadow-sm transition-all">
+            <div className="w-8 h-8 rounded-lg bg-[#3b82f6]/15 flex items-center justify-center text-[#3b82f6]">
               <BarChart2 className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-bold text-white">Skill Gap Detection</h3>
-            <p className="text-xs text-slate-400">Identifies missing technical & soft skills for target roles.</p>
+            <h3 className="text-sm font-extrabold text-[#ffffff]">Skill Gap Detection</h3>
+            <p className="text-xs text-slate-400">Identifies missing technical &amp; soft skills for target roles.</p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#0d0d0d] backdrop-blur-md border border-[#262626] text-left space-y-2 shadow-sm hover:border-[#0877ff]/40 transition-colors">
-            <div className="w-8 h-8 rounded-lg bg-[#0877ff]/15 flex items-center justify-center text-[#0877ff]">
+          <div className="p-5 rounded-2xl bg-[#0d0d0d] hover:bg-[#171717] border border-[#262626] hover:border-[#3b82f6]/40 text-left space-y-2 shadow-sm transition-all">
+            <div className="w-8 h-8 rounded-lg bg-[#3b82f6]/15 flex items-center justify-center text-[#3b82f6]">
               <Sparkles className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-bold text-white">Bullet Point Rewrites</h3>
+            <h3 className="text-sm font-extrabold text-[#ffffff]">Bullet Point Rewrites</h3>
             <p className="text-xs text-slate-400">AI rewrites experience with high-impact quantified metrics.</p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[#0d0d0d] backdrop-blur-md border border-[#262626] text-left space-y-2 shadow-sm hover:border-[#0877ff]/40 transition-colors">
-            <div className="w-8 h-8 rounded-lg bg-[#0877ff]/15 flex items-center justify-center text-[#0877ff]">
+          <div className="p-5 rounded-2xl bg-[#0d0d0d] hover:bg-[#171717] border border-[#262626] hover:border-[#3b82f6]/40 text-left space-y-2 shadow-sm transition-all">
+            <div className="w-8 h-8 rounded-lg bg-[#3b82f6]/15 flex items-center justify-center text-[#3b82f6]">
               <ShieldCheck className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-bold text-white">Job Description Match</h3>
+            <h3 className="text-sm font-extrabold text-[#ffffff]">Job Description Match</h3>
             <p className="text-xs text-slate-400">Compare resume against specific job listings for 100% fit.</p>
           </div>
         </div>

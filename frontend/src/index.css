@@ -1,31 +1,36 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
+    color-scheme: dark;
     --bg-dark: #000000;
     --bg-card: #0d0d0d;
     --bg-card-hover: #171717;
-    --accent-blue: #0877ff;
-    --accent-blue-hover: #0062d6;
+    --border: #262626;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --text-main: #f8fafc;
+    --text-heading: #ffffff;
   }
 
   body {
     background-color: #000000;
     color: #f8fafc;
-    font-family: inherit;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
 }
 
 .bg-accent {
-  background-color: #0877ff;
+  background-color: #2563eb;
 }
 
 .text-accent {
-  color: #0877ff;
+  color: #3b82f6;
 }
 
 .border-accent {
-  border-color: #0877ff;
+  border-color: #3b82f6;
 }
 
 .bg-dark-base {
@@ -39,4 +44,3 @@
 .bg-dark-card-hover:hover {
   background-color: #171717;
 }
-

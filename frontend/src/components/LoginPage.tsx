@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, User as UserIcon, Lock, Mail, ArrowRight, CheckCircle2, AlertCircle, FileText } from 'lucide-react';
+import { User as UserIcon, Lock, Mail, ArrowRight, CheckCircle2, AlertCircle, FileText } from 'lucide-react';
 import { loginUserApi, registerUserApi } from '../services/api';
 import { User } from '../types';
 
@@ -46,22 +46,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen bg-black text-slate-100 flex flex-col justify-center items-center p-4 relative overflow-hidden">
-      {/* Background glow effects */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-[#0877ff]/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 left-1/3 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-[#000000] text-[#f8fafc] flex flex-col justify-center items-center p-4 relative overflow-hidden">
+      {/* Ambient blue glow */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-[#3b82f6]/15 rounded-full blur-3xl pointer-events-none" />
 
       {/* Main Login/Register Card */}
-      <div className="relative w-full max-w-md rounded-3xl bg-[#0d0d0d] border border-[#262626] shadow-2xl p-6 sm:p-8 space-y-6 backdrop-blur-xl">
+      <div className="relative w-full max-w-md rounded-2xl bg-[#0d0d0d] border border-[#262626] shadow-2xl p-6 sm:p-8 space-y-6">
         {/* Logo & Header */}
         <div className="text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#0877ff] to-blue-400 p-0.5 mx-auto shadow-lg shadow-[#0877ff]/20">
-            <div className="w-full h-full bg-black rounded-[14px] flex items-center justify-center">
-              <FileText className="w-6 h-6 text-[#0877ff]" />
+          <div className="w-10 h-10 rounded-xl bg-[#3b82f6] p-0.5 mx-auto shadow-md shadow-[#3b82f6]/25">
+            <div className="w-full h-full bg-black rounded-[10px] flex items-center justify-center">
+              <FileText className="w-5 h-5 text-[#3b82f6]" />
             </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#ffffff]">
             {mode === 'login' ? 'Sign In' : 'Register'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 max-w-xs mx-auto">
@@ -72,7 +71,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         </div>
 
         {/* Tab switcher */}
-        <div className="flex rounded-xl bg-black p-1 text-xs font-semibold border border-[#262626]">
+        <div className="flex rounded-xl bg-[#000000] p-1 text-xs font-semibold border border-[#262626]">
           <button
             type="button"
             onClick={() => {
@@ -80,8 +79,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               setErrorMsg(null);
               setSuccessMsg(null);
             }}
-            className={`flex-1 py-2.5 rounded-lg transition-all ${
-              mode === 'login' ? 'bg-[#0877ff] text-white font-bold shadow-md' : 'text-slate-400 hover:text-white'
+            className={`flex-1 py-2.5 rounded-lg transition-all cursor-pointer border ${
+              mode === 'login' ? 'bg-[#171717] text-[#3b82f6] border-[#262626] font-bold' : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
             Sign In
@@ -93,8 +92,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               setErrorMsg(null);
               setSuccessMsg(null);
             }}
-            className={`flex-1 py-2.5 rounded-lg transition-all ${
-              mode === 'register' ? 'bg-[#0877ff] text-white font-bold shadow-md' : 'text-slate-400 hover:text-white'
+            className={`flex-1 py-2.5 rounded-lg transition-all cursor-pointer border ${
+              mode === 'register' ? 'bg-[#171717] text-[#3b82f6] border-[#262626] font-bold' : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
             Register
@@ -103,14 +102,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
         {/* Banners */}
         {successMsg && (
-          <div className="p-3.5 rounded-xl bg-emerald-950/80 border border-emerald-800 text-emerald-300 text-xs font-semibold flex items-center gap-2 animate-fadeIn">
+          <div className="p-3.5 rounded-xl bg-emerald-400/10 border border-emerald-400/30 text-emerald-400 text-xs font-semibold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
             <span>{successMsg}</span>
           </div>
         )}
 
         {errorMsg && (
-          <div className="p-3.5 rounded-xl bg-red-950/80 border border-red-800 text-red-300 text-xs font-semibold flex items-center gap-2 animate-fadeIn">
+          <div className="p-3.5 rounded-xl bg-red-400/10 border border-red-400/30 text-red-400 text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
             <span>{errorMsg}</span>
           </div>
@@ -120,53 +119,53 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 Full Name
               </label>
               <div className="relative">
-                <UserIcon className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <UserIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Enter your full name"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#262626] bg-black text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-[#0877ff]/50"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#262626] bg-[#000000] text-sm text-[#f8fafc] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/50"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               Email Address
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#262626] bg-black text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-[#0877ff]/50"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#262626] bg-[#000000] text-sm text-[#f8fafc] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/50"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#262626] bg-black text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-[#0877ff]/50"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#262626] bg-[#000000] text-sm text-[#f8fafc] placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/50"
               />
             </div>
           </div>
@@ -174,7 +173,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 rounded-xl text-sm font-bold text-white bg-[#0877ff] hover:bg-[#0062d6] shadow-lg shadow-[#0877ff]/20 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+            className="w-full px-8 py-4 rounded-xl text-sm font-bold text-white bg-[#2563eb] hover:bg-[#1d4ed8] shadow-lg shadow-[#2563eb]/25 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
           >
             {loading ? (
               <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -190,7 +189,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         {/* Toggle Footer Link */}
         {mode === 'login' ? (
           <div className="text-center text-xs text-slate-400 pt-3 border-t border-[#262626]">
-            Don't have an account?{' '}
+            Don&apos;t have an account?{' '}
             <button
               type="button"
               onClick={() => {
@@ -198,7 +197,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className="text-[#0877ff] font-bold hover:underline"
+              className="text-[#3b82f6] hover:text-[#2563eb] font-bold hover:underline cursor-pointer"
             >
               Register now
             </button>
@@ -213,7 +212,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className="text-[#0877ff] font-bold hover:underline"
+              className="text-[#3b82f6] hover:text-[#2563eb] font-bold hover:underline cursor-pointer"
             >
               Sign In
             </button>
