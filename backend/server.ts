@@ -123,7 +123,7 @@ const persistUserToMongo = async (user: { id: string; name: string; email: strin
   }
 };
 
-const DEFAULT_AI_MODEL = process.env.AI_MODEL || "gemini-4-hydrogen";
+const DEFAULT_AI_MODEL = process.env.AI_MODEL || "gemini-2.5-flash";
 
 // Initialize AI SDK
 const getAIClient = () => {
@@ -291,133 +291,211 @@ const saveRegisteredUsersToDisk = (users: { id: string; name: string; email: str
   }
 };
 
-const registeredUsersStore = loadRegisteredUsersFromDisk();
+// Registered users: in-memory cache + disk fallback (disk is only used when MongoDB is down)
+type StoredUser = { id: string; name: string; email: string; password?: string };
+
+const toStoredUser = (doc: any): StoredUser => ({
+  id: String(doc.id),
+  name: doc.name || "",
+  email: String(doc.email).toLowerCase().trim(),
+  password: doc.password || undefined,
+});
+
+const registeredUsersStore: StoredUser[] = loadRegisteredUsersFromDisk();
+
+// Find a user in the local cache (memory first, then disk) by id or email
+const findLocalUser = (email: string, id?: string): StoredUser | undefined => {
+  const all = [...registeredUsersStore, ...loadRegisteredUsersFromDisk()];
+  return all.find(
+    (u) =>
+      (id && u.id === id) ||
+      (email && u.email.toLowerCase().trim() === email)
+  );
+};
+
+// Replace the cached copy of a user with the authoritative data (never merge stale fields)
+const upsertLocalUser = (user: StoredUser) => {
+  const idx = registeredUsersStore.findIndex(
+    (u) => u.id === user.id || u.email.toLowerCase().trim() === user.email.toLowerCase().trim()
+  );
+  if (idx >= 0) {
+    registeredUsersStore[idx] = { ...user };
+  } else {
+    registeredUsersStore.push({ ...user });
+  }
+  saveRegisteredUsersToDisk(registeredUsersStore);
+};
 
 // Auth endpoints
 app.post("/api/auth/login", async (req, res) => {
-  await connectMongoDB();
-  const { email, password } = req.body;
-  if (!email) {
-    res.status(400).json({ error: "Email is required" });
-    return;
-  }
-  const normalizedEmail = email.toLowerCase().trim();
-  const normalizedPassword = password ? String(password).trim() : "";
-  if (!normalizedPassword) {
-    res.status(400).json({ error: "Password is required" });
-    return;
-  }
-
-  // Refresh registered users from disk in case updated on another process/instance
-  const diskUsers = loadRegisteredUsersFromDisk();
-  for (const du of diskUsers) {
-    const duNormalizedEmail = du.email.toLowerCase().trim();
-    const existingInStore = registeredUsersStore.find((u) => u.email.toLowerCase().trim() === duNormalizedEmail);
-    if (!existingInStore) {
-      registeredUsersStore.push({ ...du, email: duNormalizedEmail });
-    } else {
-      if (du.password) existingInStore.password = du.password;
-      if (du.name) existingInStore.name = du.name;
+  try {
+    const { email, password } = req.body || {};
+    if (!email) {
+      res.status(400).json({ error: "Email is required" });
+      return;
     }
-  }
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const normalizedPassword = password ? String(password).trim() : "";
+    if (!normalizedPassword) {
+      res.status(400).json({ error: "Password is required" });
+      return;
+    }
 
-  let existing = registeredUsersStore.find((u) => u.email.toLowerCase().trim() === normalizedEmail);
-  let existsInMongo = false;
+    await connectMongoDB(MONGO_WAIT_MS);
 
-  if (!existing && mongoose.connection.readyState === 1) {
-    try {
-      const dbUser = await MongoUser.findOne({ email: normalizedEmail } as any);
-      if (dbUser) {
-        existsInMongo = true;
-        existing = {
-          id: dbUser.id,
-          name: dbUser.name,
-          email: dbUser.email.toLowerCase().trim(),
-          password: dbUser.password,
-        };
-        registeredUsersStore.push(existing);
-        saveRegisteredUsersToDisk(registeredUsersStore);
+    let existing: StoredUser | undefined;
+    let existsInMongo = false;
+
+    // 1) MongoDB is the source of truth (latest name / email / password)
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const dbUser = await MongoUser.findOne({ email: normalizedEmail } as any).lean();
+        if (dbUser) {
+          existing = toStoredUser(dbUser);
+          existsInMongo = true;
+          // Keep the local cache in sync with what the database says
+          upsertLocalUser(existing);
+        }
+      } catch (err) {
+        console.error("Error fetching user from MongoDB:", err);
       }
-    } catch (err) {
-      console.error("Error fetching user from MongoDB:", err);
     }
-  }
 
-  if (!existing) {
-    res.status(401).json({ error: "Account not found for this email. Please register first on the Register tab!" });
-    return;
-  }
-  if (!existing.password || !String(existing.password).trim()) {
-    res.status(401).json({ error: "This account has no password set. Please register again with the same email to set a password." });
-    return;
-  }
-  if (String(existing.password).trim() !== normalizedPassword) {
-    res.status(401).json({ error: "Incorrect password. Please check your password and try again." });
-    return;
-  }
+    // 2) Fallback: accounts saved while MongoDB was unreachable
+    if (!existing) {
+      existing = findLocalUser(normalizedEmail);
+    }
 
-  // Accounts created while MongoDB was unreachable only exist in server memory/disk.
-  // Copy them into MongoDB in the background so login itself never waits on the database.
-  if (!existsInMongo) {
-    const userToSave = existing;
-    connectMongoDB(MONGO_WAIT_MS)
-      .then(() => persistUserToMongo(userToSave))
-      .catch(() => {});
-  }
+    if (!existing) {
+      res.status(401).json({ error: "Account not found for this email. Please register first on the Register tab!" });
+      return;
+    }
+    if (!existing.password || !String(existing.password).trim()) {
+      res.status(401).json({ error: "This account has no password set. Please register again with the same email to set a password." });
+      return;
+    }
+    if (String(existing.password).trim() !== normalizedPassword) {
+      res.status(401).json({ error: "Incorrect password. Please check your password and try again." });
+      return;
+    }
 
-  res.json({
-    token: "mock-jwt-token-" + Date.now(),
-    user: {
-      id: existing.id,
-      name: existing.name,
-      email: existing.email,
-    },
-  });
+    // Accounts that exist only locally get copied into MongoDB in the background
+    if (!existsInMongo) {
+      const userToSave = existing;
+      connectMongoDB(MONGO_WAIT_MS)
+        .then(() => persistUserToMongo(userToSave))
+        .catch(() => {});
+    }
+
+    res.json({
+      token: "mock-jwt-token-" + Date.now(),
+      user: {
+        id: existing.id,
+        name: existing.name,
+        email: existing.email,
+      },
+    });
+  } catch (err: any) {
+    console.error("Error in /api/auth/login:", err);
+    res.status(500).json({ error: err?.message || "Login failed on server" });
+  }
 });
 
 app.post("/api/auth/update-profile", async (req, res) => {
-  await connectMongoDB();
-  const { id, oldEmail, name, email } = req.body;
-  if (!id && !oldEmail && !email) {
-    res.status(400).json({ error: "User ID or email is required" });
-    return;
-  }
+  try {
+    await connectMongoDB(MONGO_WAIT_MS);
+    const { id, oldEmail, name, email } = req.body || {};
 
-  const searchEmail = (oldEmail || email || "").toLowerCase().trim();
-  let userIndex = registeredUsersStore.findIndex(
-    (u) => (id && u.id === id) || (searchEmail && u.email === searchEmail)
-  );
-
-  const updatedName = name ? name.trim() : "";
-  const updatedEmail = email ? email.toLowerCase().trim() : searchEmail;
-
-  if (userIndex >= 0) {
-    if (updatedName) registeredUsersStore[userIndex].name = updatedName;
-    if (updatedEmail) registeredUsersStore[userIndex].email = updatedEmail;
-    saveRegisteredUsersToDisk(registeredUsersStore);
-  }
-
-  if (mongoose.connection.readyState === 1) {
-    try {
-      const query = id ? { id } : { email: searchEmail };
-      const updateData: any = {};
-      if (updatedName) updateData.name = updatedName;
-      if (updatedEmail) updateData.email = updatedEmail;
-
-      await MongoUser.updateOne(query, { $set: updateData });
-    } catch (err) {
-      console.error("Error updating Mongo user profile:", err);
+    const lookupEmail = String(oldEmail || email || "").toLowerCase().trim();
+    if (!id && !lookupEmail) {
+      res.status(400).json({ error: "User ID or email is required" });
+      return;
     }
-  }
 
-  res.json({
-    message: "Profile updated successfully",
-    user: {
-      id: id || (userIndex >= 0 ? registeredUsersStore[userIndex].id : "usr-" + Date.now()),
-      name: updatedName || (userIndex >= 0 ? registeredUsersStore[userIndex].name : ""),
-      email: updatedEmail || searchEmail,
-    },
-  });
+    // 1) Find the current record (database first, then local cache)
+    let current: StoredUser | undefined;
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const orConditions: any[] = [];
+        if (id) orConditions.push({ id: String(id) });
+        if (lookupEmail) orConditions.push({ email: lookupEmail });
+        const dbUser = await MongoUser.findOne({ $or: orConditions } as any).lean();
+        if (dbUser) current = toStoredUser(dbUser);
+      } catch (err) {
+        console.error("Error finding user for profile update:", err);
+      }
+    }
+    if (!current) {
+      current = findLocalUser(lookupEmail, id ? String(id) : undefined);
+    }
+    if (!current) {
+      res.status(404).json({ error: "Account not found. Please sign in again." });
+      return;
+    }
+
+    // 2) Work out the new values (keep old ones when a field is not sent)
+    const newName = typeof name === "string" && name.trim() ? name.trim() : current.name;
+    const newEmail =
+      typeof email === "string" && email.trim() ? email.toLowerCase().trim() : current.email;
+
+    // 3) Refuse to move the account onto an email that another account already uses
+    if (newEmail !== current.email) {
+      const clashLocal = registeredUsersStore.some(
+        (u) => u.email.toLowerCase().trim() === newEmail && u.id !== current!.id
+      );
+      let clashDb = false;
+      if (mongoose.connection.readyState === 1) {
+        const clash = await MongoUser.findOne({ email: newEmail, id: { $ne: current.id } } as any).lean();
+        clashDb = Boolean(clash);
+      }
+      if (clashLocal || clashDb) {
+        res.status(409).json({ error: "This email is already used by another account." });
+        return;
+      }
+    }
+
+    const updated: StoredUser = {
+      id: current.id,
+      name: newName,
+      email: newEmail,
+      password: current.password,
+    };
+
+    // 4) Save to MongoDB (the source of truth)
+    let savedToDatabase = false;
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const result = await MongoUser.updateOne(
+          { id: current.id } as any,
+          { $set: { name: updated.name, email: updated.email } } as any
+        );
+        if (result.matchedCount > 0) {
+          savedToDatabase = true;
+        } else {
+          // Account only existed locally so far: create it in MongoDB with its password
+          savedToDatabase = await persistUserToMongo(updated);
+        }
+      } catch (err) {
+        console.error("Error updating Mongo user profile:", err);
+      }
+    }
+
+    // 5) Keep the local cache identical to what was saved
+    upsertLocalUser(updated);
+
+    res.json({
+      message: "Profile updated successfully",
+      savedToDatabase,
+      user: {
+        id: updated.id,
+        name: updated.name,
+        email: updated.email,
+      },
+    });
+  } catch (err: any) {
+    console.error("Error in /api/auth/update-profile:", err);
+    res.status(500).json({ error: err?.message || "Profile update failed on server" });
+  }
 });
 
 app.post("/api/auth/register", async (req, res) => {
