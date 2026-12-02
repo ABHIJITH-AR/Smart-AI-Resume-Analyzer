@@ -123,7 +123,7 @@ const persistUserToMongo = async (user: { id: string; name: string; email: strin
   }
 };
 
-const DEFAULT_AI_MODEL = process.env.AI_MODEL || "gemini-4-hydrogen";
+const DEFAULT_AI_MODEL = process.env.AI_MODEL || "gemini-2.5-flash";
 
 // Initialize AI SDK
 const getAIClient = () => {
@@ -291,522 +291,197 @@ const saveRegisteredUsersToDisk = (users: { id: string; name: string; email: str
   }
 };
 
-const registeredUsersStore = loadRegisteredUsersFromDisk();
+// Registered users: in-memory cache + disk fallback (disk is only used when MongoDB is down)
+type StoredUser = { id: string; name: string; email: string; password?: string };
+
+const toStoredUser = (doc: any): StoredUser => ({
+  id: String(doc.id),
+  name: doc.name || "",
+  email: String(doc.email).toLowerCase().trim(),
+  password: doc.password || undefined,
+});
+
+const registeredUsersStore: StoredUser[] = loadRegisteredUsersFromDisk();
+
+// Find a user in the local cache (memory first, then disk) by id or email
+const findLocalUser = (email: string, id?: string): StoredUser | undefined => {
+  const all = [...registeredUsersStore, ...loadRegisteredUsersFromDisk()];
+  return all.find(
+    (u) =>
+      (id && u.id === id) ||
+      (email && u.email.toLowerCase().trim() === email)
+  );
+};
+
+// Replace the cached copy of a user with the authoritative data (never merge stale fields)
+const upsertLocalUser = (user: StoredUser) => {
+  const idx = registeredUsersStore.findIndex(
+    (u) => u.id === user.id || u.email.toLowerCase().trim() === user.email.toLowerCase().trim()
+  );
+  if (idx >= 0) {
+    registeredUsersStore[idx] = { ...user };
+  } else {
+    registeredUsersStore.push({ ...user });
+  }
+  saveRegisteredUsersToDisk(registeredUsersStore);
+};
 
 // Auth endpoints
 app.post("/api/auth/login", async (req, res) => {
-  await connectMongoDB();
-  const { email, password } = req.body;
-  if (!email) {
-    res.status(400).json({ error: "Email is required" });
-    return;
-  }
-  const normalizedEmail = email.toLowerCase().trim();
-  const normalizedPassword = password ? String(password).trim() : "";
-  if (!normalizedPassword) {
-    res.status(400).json({ error: "Password is required" });
-    return;
-  }
-
-  // Refresh registered users from disk in case updated on another process/instance
-  const diskUsers = loadRegisteredUsersFromDisk();
-  for (const du of diskUsers) {
-    const duNormalizedEmail = du.email.toLowerCase().trim();
-    const existingInStore = registeredUsersStore.find((u) => u.email.toLowerCase().trim() === duNormalizedEmail);
-    if (!existingInStore) {
-      registeredUsersStore.push({ ...du, email: duNormalizedEmail });
-    } else {
-      if (du.password) existingInStore.password = du.password;
-      if (du.name) existingInStore.name = du.name;
-    }
-  }
-
-  let existing = registeredUsersStore.find((u) => u.email.toLowerCase().trim() === normalizedEmail);
-  let existsInMongo = false;
-
-  if (!existing && mongoose.connection.readyState === 1) {
-    try {
-      const dbUser = await MongoUser.findOne({ email: normalizedEmail } as any);
-      if (dbUser) {
-        existsInMongo = true;
-        existing = {
-          id: dbUser.id,
-          name: dbUser.name,
-          email: dbUser.email.toLowerCase().trim(),
-          password: dbUser.password,
-        };
-        registeredUsersStore.push(existing);
-        saveRegisteredUsersToDisk(registeredUsersStore);
-      }
-    } catch (err) {
-      console.error("Error fetching user from MongoDB:", err);
-    }
-  }
-
-  if (!existing) {
-    res.status(401).json({ error: "Account not found for this email. Please register first on the Register tab!" });
-    return;
-  }
-  if (!existing.password || !String(existing.password).trim()) {
-    res.status(401).json({ error: "This account has no password set. Please register again with the same email to set a password." });
-    return;
-  }
-  if (String(existing.password).trim() !== normalizedPassword) {
-    res.status(401).json({ error: "Incorrect password. Please check your password and try again." });
-    return;
-  }
-
-  // Accounts created while MongoDB was unreachable only exist in server memory/disk.
-  // Copy them into MongoDB in the background so login itself never waits on the database.
-  if (!existsInMongo) {
-    const userToSave = existing;
-    connectMongoDB(MONGO_WAIT_MS)
-      .then(() => persistUserToMongo(userToSave))
-      .catch(() => {});
-  }
-
-  res.json({
-    token: "mock-jwt-token-" + Date.now(),
-    user: {
-      id: existing.id,
-      name: existing.name,
-      email: existing.email,
-    },
-  });
-});
-
-app.post("/api/auth/update-profile", async (req, res) => {
-  await connectMongoDB();
-  const { id, oldEmail, name, email } = req.body;
-  if (!id && !oldEmail && !email) {
-    res.status(400).json({ error: "User ID or email is required" });
-    return;
-  }
-
-  const searchEmail = (oldEmail || email || "").toLowerCase().trim();
-  let userIndex = registeredUsersStore.findIndex(
-    (u) => (id && u.id === id) || (searchEmail && u.email === searchEmail)
-  );
-
-  const updatedName = name ? name.trim() : "";
-  const updatedEmail = email ? email.toLowerCase().trim() : searchEmail;
-
-  if (userIndex >= 0) {
-    if (updatedName) registeredUsersStore[userIndex].name = updatedName;
-    if (updatedEmail) registeredUsersStore[userIndex].email = updatedEmail;
-    saveRegisteredUsersToDisk(registeredUsersStore);
-  }
-
-  if (mongoose.connection.readyState === 1) {
-    try {
-      const query = id ? { id } : { email: searchEmail };
-      const updateData: any = {};
-      if (updatedName) updateData.name = updatedName;
-      if (updatedEmail) updateData.email = updatedEmail;
-
-      await MongoUser.updateOne(query, { $set: updateData });
-    } catch (err) {
-      console.error("Error updating Mongo user profile:", err);
-    }
-  }
-
-  res.json({
-    message: "Profile updated successfully",
-    user: {
-      id: id || (userIndex >= 0 ? registeredUsersStore[userIndex].id : "usr-" + Date.now()),
-      name: updatedName || (userIndex >= 0 ? registeredUsersStore[userIndex].name : ""),
-      email: updatedEmail || searchEmail,
-    },
-  });
-});
-
-app.post("/api/auth/register", async (req, res) => {
   try {
-    await connectMongoDB(MONGO_WAIT_MS);
-    const { name, email, password } = req.body || {};
-    if (!email || !name) {
-      res.status(400).json({ error: "Name and Email are required" });
+    const { email, password } = req.body || {};
+    if (!email) {
+      res.status(400).json({ error: "Email is required" });
       return;
     }
-    const normalizedEmail = email.toLowerCase().trim();
-    const normalizedPassword = typeof password === "string" ? password.trim() : "";
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const normalizedPassword = password ? String(password).trim() : "";
     if (!normalizedPassword) {
       res.status(400).json({ error: "Password is required" });
       return;
     }
 
-    let existing: { id: string; name: string; email: string; password?: string } | undefined =
-      registeredUsersStore.find((u) => u.email === normalizedEmail);
+    await connectMongoDB(MONGO_WAIT_MS);
 
-    if (!existing && mongoose.connection.readyState === 1) {
+    let existing: StoredUser | undefined;
+    let existsInMongo = false;
+
+    // 1) MongoDB is the source of truth (latest name / email / password)
+    if (mongoose.connection.readyState === 1) {
       try {
-        const dbUser = await MongoUser.findOne({ email: normalizedEmail } as any);
-        if (dbUser) existing = { id: dbUser.id, name: dbUser.name, email: dbUser.email, password: dbUser.password };
+        const dbUser = await MongoUser.findOne({ email: normalizedEmail } as any).lean();
+        if (dbUser) {
+          existing = toStoredUser(dbUser);
+          existsInMongo = true;
+          // Keep the local cache in sync with what the database says
+          upsertLocalUser(existing);
+        }
       } catch (err) {
-        console.error("Error checking Mongo user:", err);
+        console.error("Error fetching user from MongoDB:", err);
       }
     }
 
-    if (existing) {
-      if (!existing.password || !String(existing.password).trim()) {
-        // Old account that was created without a password (it could be opened with ANY password).
-        // Registering again with the same email gives it a real password from now on.
-        existing.password = normalizedPassword;
-        if (!registeredUsersStore.includes(existing)) registeredUsersStore.push(existing);
-        saveRegisteredUsersToDisk(registeredUsersStore);
-        let savedToDatabase = false;
-        if (mongoose.connection.readyState === 1) {
-          try {
-            await MongoUser.updateOne({ email: normalizedEmail } as any, { $set: { password: normalizedPassword } } as any);
-            savedToDatabase = true;
-          } catch (err) {
-            console.error("Error saving password to MongoDB:", err);
-          }
-        }
-        res.json({
-          message: "Password set for your existing account. Please sign in with your email and password.",
-          savedToDatabase,
-          user: { id: existing.id, name: existing.name, email: existing.email },
-        });
-        return;
-      }
-      res.status(400).json({ error: "An account with this email already exists. Please sign in." });
+    // 2) Fallback: accounts saved while MongoDB was unreachable
+    if (!existing) {
+      existing = findLocalUser(normalizedEmail);
+    }
+
+    if (!existing) {
+      res.status(401).json({ error: "Account not found for this email. Please register first on the Register tab!" });
       return;
     }
-    const newUser = {
-      id: "usr-" + Date.now(),
-      name,
-      email: normalizedEmail,
-      password: normalizedPassword,
-    };
-    registeredUsersStore.push(newUser);
-    saveRegisteredUsersToDisk(registeredUsersStore);
+    if (!existing.password || !String(existing.password).trim()) {
+      res.status(401).json({ error: "This account has no password set. Please register again with the same email to set a password." });
+      return;
+    }
+    if (String(existing.password).trim() !== normalizedPassword) {
+      res.status(401).json({ error: "Incorrect password. Please check your password and try again." });
+      return;
+    }
 
-    const savedToDatabase = await persistUserToMongo(newUser);
-    if (!savedToDatabase) {
-      console.warn("User registered but NOT saved to MongoDB:", lastMongoError || "connection not ready");
+    // Accounts that exist only locally get copied into MongoDB in the background
+    if (!existsInMongo) {
+      const userToSave = existing;
+      connectMongoDB(MONGO_WAIT_MS)
+        .then(() => persistUserToMongo(userToSave))
+        .catch(() => {});
     }
 
     res.json({
-      message: "Registration successful! Please sign in with your email and password.",
-      savedToDatabase,
+      token: "mock-jwt-token-" + Date.now(),
       user: {
-        id: newUser.id,
-        name: newUser.name,
-        email: newUser.email,
+        id: existing.id,
+        name: existing.name,
+        email: existing.email,
       },
     });
   } catch (err: any) {
-    console.error("Error in /api/auth/register:", err);
-    res.status(500).json({ error: err?.message || "Registration failed on server" });
+    console.error("Error in /api/auth/login:", err);
+    res.status(500).json({ error: err?.message || "Login failed on server" });
   }
 });
 
-// Resume Analysis Endpoint
-app.post("/api/analyze-resume", async (req, res) => {
+app.post("/api/auth/update-profile", async (req, res) => {
   try {
-    const { resumeText, fileName, targetRole, targetSeniority, jobDescription, userId } = req.body;
+    await connectMongoDB(MONGO_WAIT_MS);
+    const { id, oldEmail, name, email } = req.body || {};
 
-    if (!resumeText || typeof resumeText !== "string" || resumeText.trim().length < 20) {
-      res.status(400).json({ error: "Please provide a valid resume with at least 20 characters." });
+    const lookupEmail = String(oldEmail || email || "").toLowerCase().trim();
+    if (!id && !lookupEmail) {
+      res.status(400).json({ error: "User ID or email is required" });
       return;
     }
 
-    let parsedData: any = null;
-
-    try {
-      const ai = getAIClient();
-      const prompt = `
-Analyze the following resume thoroughly for ATS compatibility, quality, formatting, grammar, sections, skill gaps, action verbs, and tailored improvements.
-
-Context:
-- File Name: ${fileName || "Resume"}
-- Target Role: ${targetRole || "Not specified (detect best fit)"}
-- Seniority Level: ${targetSeniority || "Mid-Level"}
-${jobDescription ? `- Job Description provided: YES\nJD Text:\n"""${jobDescription.substring(0, 3000)}"""` : "- Job Description provided: NO"}
-
-Resume Text:
-"""
-${resumeText.substring(0, 8000)}
-"""
-
-Instructions for Response JSON:
-Return a valid JSON object matching this schema strictly:
-{
-  "atsScore": number (0-100 score based on standard ATS parsing rules: clear section headers, formatting, keyword density, contact info, standard fonts/bullets),
-  "qualityScore": number (0-100 score measuring impact, quantification, action verbs, readability),
-  "grammarScore": number (0-100 score based on grammar, spelling, tense consistency),
-  "formatScore": number (0-100 score based on section layout, contact details, dates, structure),
-  "overallSummary": "3-4 concise sentences summarizing overall impression, key strengths, and highest-value areas to improve",
-  "strengths": ["string", "string", "string", "string"],
-  "weaknesses": ["string", "string", "string", "string"],
-  "grammarIssues": [
-    { "issue": "string sentence/phrase", "correction": "corrected string", "impact": "high" | "medium" | "low" }
-  ],
-  "formattingFeedback": ["string", "string"],
-  "sections": {
-    "contactInfo": { "score": number, "status": "excellent"|"good"|"needs_improvement"|"missing", "feedback": "string", "improvements": ["string"] },
-    "summary": { "score": number, "status": "excellent"|"good"|"needs_improvement"|"missing", "feedback": "string", "improvements": ["string"] },
-    "experience": { "score": number, "status": "excellent"|"good"|"needs_improvement"|"missing", "feedback": "string", "improvements": ["string"] },
-    "education": { "score": number, "status": "excellent"|"good"|"needs_improvement"|"missing", "feedback": "string", "improvements": ["string"] },
-    "skills": { "score": number, "status": "excellent"|"good"|"needs_improvement"|"missing", "feedback": "string", "improvements": ["string"] },
-    "projects": { "score": number, "status": "excellent"|"good"|"needs_improvement"|"missing", "feedback": "string", "improvements": ["string"] },
-    "certifications": { "score": number, "status": "excellent"|"good"|"needs_improvement"|"missing", "feedback": "string", "improvements": ["string"] },
-    "achievements": { "score": number, "status": "excellent"|"good"|"needs_improvement"|"missing", "feedback": "string", "improvements": ["string"] }
-  },
-  "skills": {
-    "technicalSkills": ["string"],
-    "softSkills": ["string"],
-    "missingCriticalSkills": ["string"],
-    "skillGapDetails": [
-      { "category": "string", "presentSkills": ["string"], "missingSkills": ["string"], "recommendation": "string" }
-    ]
-  },
-  "actionVerbs": {
-    "weakVerbsFound": ["string"],
-    "suggestedStrongVerbs": ["string"]
-  },
-  "aiRecommendations": {
-    "summaryRewrite": "A high-impact 3-4 line professional summary tailored for the role",
-    "bulletPointRewrites": [
-      { "original": "weak bullet point from resume", "improved": "quantified, high-impact rewrite with strong action verb", "reason": "explanation of improvement" }
-    ],
-    "skillsToAdd": ["string"],
-    "projectSuggestions": ["string"],
-    "experienceSuggestions": ["string"]
-  }
-  ${jobDescription ? `,
-  "jobMatch": {
-    "jobTitle": "${targetRole || "Target Job"}",
-    "matchPercentage": number (0-100),
-    "matchedKeywords": ["string"],
-    "missingKeywords": ["string"],
-    "jdFitSummary": "analysis of match with the JD",
-    "tailoringAdvice": ["string"],
-    "keywordDetails": [
-      { "keyword": "string", "foundInResume": boolean, "frequency": number, "importance": "critical"|"important"|"nice_to_have" }
-    ]
-  }` : ""}
-}
-`;
-
-      const response = await ai.models.generateContent({
-        model: DEFAULT_AI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-        },
-      });
-
-      const responseText = response.text || "";
+    // 1) Find the current record (database first, then local cache)
+    let current: StoredUser | undefined;
+    if (mongoose.connection.readyState === 1) {
       try {
-        parsedData = JSON.parse(responseText);
-      } catch (e) {
-        const cleanJson = responseText.replace(/```json/g, "").replace(/```/g, "").trim();
-        parsedData = JSON.parse(cleanJson);
+        const orConditions: any[] = [];
+        if (id) orConditions.push({ id: String(id) });
+        if (lookupEmail) orConditions.push({ email: lookupEmail });
+        const dbUser = await MongoUser.findOne({ $or: orConditions } as any).lean();
+        if (dbUser) current = toStoredUser(dbUser);
+      } catch (err) {
+        console.error("Error finding user for profile update:", err);
       }
-    } catch (aiErr: any) {
-      console.warn("AI API call failed, using intelligent rule engine fallback:", aiErr?.message || aiErr);
+    }
+    if (!current) {
+      current = findLocalUser(lookupEmail, id ? String(id) : undefined);
+    }
+    if (!current) {
+      res.status(404).json({ error: "Account not found. Please sign in again." });
+      return;
     }
 
-    let result;
-    if (parsedData && typeof parsedData === "object" && (parsedData.atsScore || parsedData.overallSummary)) {
-      result = {
-        id: "analysis-" + Date.now(),
-        createdAt: new Date().toISOString(),
-        fileName: fileName || "Uploaded_Resume.pdf",
-        resumeText,
-        targetRole: targetRole || "Software Professional",
-        targetSeniority: targetSeniority || "Mid-Senior",
-        atsScore: parsedData.atsScore ?? 78,
-        qualityScore: parsedData.qualityScore ?? 82,
-        grammarScore: parsedData.grammarScore ?? 90,
-        formatScore: parsedData.formatScore ?? 85,
-        overallSummary: parsedData.overallSummary || "Solid baseline resume with clear career trajectory. Adding more quantified outcomes and targeted technical keywords will significantly boost your ATS score.",
-        strengths: parsedData.strengths || ["Clear employment chronology", "Good mix of technical competencies", "Professional formatting layout"],
-        weaknesses: parsedData.weaknesses || ["Lacks quantifiable impact metrics", "Missing a few target industry keywords", "Action verbs could be stronger"],
-        grammarIssues: parsedData.grammarIssues || [],
-        formattingFeedback: parsedData.formattingFeedback || ["Ensure consistent bullet spacing", "Keep contact details at the top header"],
-        sections: parsedData.sections || {
-          contactInfo: { score: 95, status: "excellent", feedback: "Contact details are well organized.", improvements: ["Add LinkedIn vanity URL"] },
-          summary: { score: 75, status: "good", feedback: "Summary is clear but can be more compelling.", improvements: ["Incorporate core career achievements"] },
-          experience: { score: 80, status: "good", feedback: "Experience demonstrates responsibilities well.", improvements: ["Quantify results with metrics/percentages"] },
-          education: { score: 90, status: "excellent", feedback: "Education section is concise and clear.", improvements: [] },
-          skills: { score: 70, status: "needs_improvement", feedback: "Skills list can be categorized better.", improvements: ["Group into Languages, Frameworks, Cloud, Tools"] },
-          projects: { score: 85, status: "good", feedback: "Project descriptions highlight technical scope.", improvements: ["Include live URLs or GitHub links"] },
-          certifications: { score: 80, status: "good", feedback: "Certifications are relevant.", improvements: ["Include issue & expiration dates"] },
-          achievements: { score: 75, status: "good", feedback: "Notable mentions present.", improvements: ["Detail specific awards or recognition"] }
-        },
-        skills: parsedData.skills || {
-          technicalSkills: ["JavaScript", "TypeScript", "React", "Node.js", "Git"],
-          softSkills: ["Team Leadership", "Problem Solving", "Communication"],
-          missingCriticalSkills: ["Docker", "Kubernetes", "CI/CD Pipelines"],
-          skillGapDetails: []
-        },
-        actionVerbs: parsedData.actionVerbs || {
-          weakVerbsFound: ["worked on", "responsible for", "helped with"],
-          suggestedStrongVerbs: ["Spearheaded", "Architected", "Engineered", "Optimized", "Maximized"]
-        },
-        aiRecommendations: parsedData.aiRecommendations || {
-          summaryRewrite: "Results-driven engineer with 5+ years of experience delivering scalable web architectures and leading cross-functional teams.",
-          bulletPointRewrites: [],
-          skillsToAdd: ["AWS", "Docker", "REST API Design"],
-          projectSuggestions: ["Highlight cloud deployment and automated testing setup"],
-          experienceSuggestions: ["Add metrics showing percentage performance gains or revenue impact"]
-        },
-        jobMatch: parsedData.jobMatch || (jobDescription ? {
-          jobTitle: targetRole || "Target Job",
-          matchPercentage: 75,
-          matchedKeywords: ["React", "TypeScript", "Node.js", "Git"],
-          missingKeywords: ["Docker", "GraphQL", "Agile"],
-          jdFitSummary: "Strong technical alignment with the target job requirements.",
-          tailoringAdvice: ["Emphasize experience with Docker and automated testing"],
-          keywordDetails: []
-        } : undefined)
-      };
-    } else {
-      result = generateFallbackAnalysis({ resumeText, fileName, targetRole, targetSeniority, jobDescription });
+    // 2) Work out the new values (keep old ones when a field is not sent)
+    const newName = typeof name === "string" && name.trim() ? name.trim() : current.name;
+    const newEmail =
+      typeof email === "string" && email.trim() ? email.toLowerCase().trim() : current.email;
+
+    // 3) Refuse to move the account onto an email that another account already uses
+    if (newEmail !== current.email) {
+      const clashLocal = registeredUsersStore.some(
+        (u) => u.email.toLowerCase().trim() === newEmail && u.id !== current!.id
+      );
+      let clashDb = false;
+      if (mongoose.connection.readyState === 1) {
+        const clash = await MongoUser.findOne({ email: newEmail, id: { $ne: current.id } } as any).lean();
+        clashDb = Boolean(clash);
+      }
+      if (clashLocal || clashDb) {
+        res.status(409).json({ error: "This email is already used by another account." });
+        return;
+      }
     }
 
-    // Wait for MongoDB here (after the AI call, so the connection attempt overlaps with it)
-    // instead of silently skipping the save when the connection is still warming up.
-    await connectMongoDB(MONGO_WAIT_MS);
+    const updated: StoredUser = {
+      id: current.id,
+      name: newName,
+      email: newEmail,
+      password: current.password,
+    };
+
+    // 4) Save to MongoDB (the source of truth)
     let savedToDatabase = false;
     if (mongoose.connection.readyState === 1) {
       try {
-        await MongoAnalysis.create({
-          id: result.id,
-          userId: typeof userId === "string" ? userId : undefined,
-          createdAt: result.createdAt,
-          fileName: result.fileName,
-          resumeText: result.resumeText,
-          targetRole: result.targetRole,
-          targetSeniority: result.targetSeniority,
-          atsScore: result.atsScore,
-          qualityScore: result.qualityScore,
-          grammarScore: result.grammarScore,
-          formatScore: result.formatScore,
-          overallSummary: result.overallSummary,
-          analysisData: result,
-        });
-        savedToDatabase = true;
-      } catch (dbErr) {
-        console.error("Error saving analysis to MongoDB:", dbErr);
+        const result = await MongoUser.updateOne(
+          { id: current.id } as any,
+          { $set: { name: updated.name, email: updated.email } } as any
+        );
+        if (result.matchedCount > 0) {
+          savedToDatabase = true;
+        } else {
+          // Account only existed locally so far: create it in MongoDB with its password
+          savedToDatabase = await persistUserToMongo(updated);
+        }
+      } catch (err) {
+        console.error("Error updating Mongo user profile:", err);
       }
-    } else {
-      console.warn("Analysis NOT saved to MongoDB:", lastMongoError || "connection not ready");
     }
 
-    res.json({ ...result, savedToDatabase });
-  } catch (error: any) {
-    console.error("Error in /api/analyze-resume, sending fallback:", error);
-    try {
-      const fallbackResult = generateFallbackAnalysis(req.body || {});
-      res.json(fallbackResult);
-    } catch {
-      res.status(500).json({ error: error.message || "Failed to analyze resume with AI." });
-    }
-  }
-});
+    // 5) Keep the local cache identical to what was saved
+    upsertLocalUser(updated);
 
-// Compare Resumes Endpoint
-app.post("/api/compare-resumes", async (req, res) => {
-  try {
-    const { resumes, jobDescription } = req.body;
-    if (!Array.isArray(resumes) || resumes.length < 2) {
-      res.status(400).json({ error: "Please provide at least 2 resumes to compare." });
-      return;
-    }
-
-    let comparisonData: any = null;
-
-    try {
-      const ai = getAIClient();
-      const prompt = `
-Compare the following ${resumes.length} resumes side-by-side for ATS compatibility, keyword match, strength of bullet points, and overall candidate fit.
-${jobDescription ? `Target Job Description:\n"""${jobDescription.substring(0, 2000)}"""` : ""}
-
-${resumes.map((r, idx) => `
---- Resume #${idx + 1}: ${r.name || `Candidate ${idx + 1}`} ---
-${(r.resumeText || "").substring(0, 3000)}
-`).join("\n")}
-
-Respond strictly with valid JSON in this format:
-{
-  "winnerId": "ID or name of the best resume (e.g. ${resumes[0].id || 'Resume 1'})",
-  "winnerReason": "Detailed explanation of why this resume scores highest and aligns best",
-  "keyDifferences": ["string", "string", "string"],
-  "unifiedRecommendations": ["string", "string", "string"]
-}
-`;
-
-      const response = await ai.models.generateContent({
-        model: DEFAULT_AI_MODEL,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-        },
-      });
-
-      try {
-        comparisonData = JSON.parse(response.text || "{}");
-      } catch (e) {
-        // clean fallback
-      }
-    } catch (aiErr: any) {
-      console.warn("AI call failed in compare-resumes:", aiErr?.message || aiErr);
-    }
-
-    if (!comparisonData || !comparisonData.winnerReason) {
-      comparisonData = {
-        winnerId: resumes[0].id || "1",
-        winnerReason: `${resumes[0].name || "Resume 1"} features higher keyword density, clearer action verbs, and better structured sections.`,
-        keyDifferences: [
-          `${resumes[0].name || "Resume 1"} includes more quantified performance metrics`,
-          `${resumes[1].name || "Resume 2"} has broader general skill listings without explicit impact stats`
-        ],
-        unifiedRecommendations: [
-          "Add quantifiable KPIs (percentages, dollar amounts, team size) to experience bullet points",
-          "Ensure top technical skills are mirrored directly in the career summary header"
-        ]
-      };
-    }
-
-    res.json(comparisonData);
-  } catch (error: any) {
-    console.error("Error comparing resumes:", error);
     res.json({
-      winnerId: req.body?.resumes?.[0]?.id || "1",
-      winnerReason: "Selected candidate demonstrates stronger impact metrics and skills alignment.",
-      keyDifferences: ["Resume 1 presents more quantified metrics", "Resume 2 has broader listings"],
-      unifiedRecommendations: ["Add quantifiable KPIs to work experience bullet points"]
-    });
-  }
-});
-
-async function startServer() {
-  const distCandidates = [
-    path.join(process.cwd(), "dist"),
-    path.join(process.cwd(), "..", "frontend", "dist"),
-  ];
-  const distPath = distCandidates.find((dir) => fs.existsSync(path.join(dir, "index.html")));
-
-  if (distPath) {
-    app.use(express.static(distPath));
-    app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
-  }
-
-  if (!process.env.VERCEL) {
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Smart AI Resume Analyzer API server running on http://0.0.0.0:${PORT}`);
-    });
-  }
-}
-
-if (!process.env.VERCEL) {
-  startServer();
-}
-
-export default app;
+      message: "Profile updated succe
