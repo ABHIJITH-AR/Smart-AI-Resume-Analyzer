@@ -401,6 +401,42 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
+app.get("/api/auth/me", async (req, res) => {
+  try {
+    await connectMongoDB(MONGO_WAIT_MS);
+    const id = String(req.query.id || "");
+    const email = String(req.query.email || "").toLowerCase().trim();
+    if (!id && !email) {
+      res.status(400).json({ error: "id or email is required" });
+      return;
+    }
+
+    let user: StoredUser | undefined;
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const orConditions: any[] = [];
+        if (id) orConditions.push({ id });
+        if (email) orConditions.push({ email });
+        const doc = await MongoUser.findOne({ $or: orConditions } as any).lean();
+        if (doc) user = toStoredUser(doc);
+      } catch (err) {
+        console.error("Error loading user from MongoDB:", err);
+      }
+    }
+    if (!user) user = findLocalUser(email, id || undefined);
+    if (!user) {
+      res.status(404).json({ error: "Account not found" });
+      return;
+    }
+
+    upsertLocalUser(user);
+    res.json({ user: { id: user.id, name: user.name, email: user.email } });
+  } catch (err: any) {
+    console.error("Error in /api/auth/me:", err);
+    res.status(500).json({ error: err?.message || "Failed to load profile" });
+  }
+});
+
 app.post("/api/auth/update-profile", async (req, res) => {
   try {
     await connectMongoDB(MONGO_WAIT_MS);
