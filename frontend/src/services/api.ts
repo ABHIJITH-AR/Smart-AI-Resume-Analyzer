@@ -476,3 +476,29 @@ export async function registerUserApi(
     user,
   };
 }
+
+// Ask the server for the latest name/email of the signed-in user and update the saved copy.
+// Returns the fresh user, or null if the server could not be reached (the saved copy stays).
+export async function refreshStoredUser(): Promise<User | null> {
+  const saved = getStoredUser();
+  if (!saved) return null;
+
+  try {
+    const params = new URLSearchParams({ id: saved.id || '', email: saved.email || '' });
+    const res = await fetch(`${API_BASE}/api/auth/me?${params.toString()}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.user) return null;
+
+    const fresh: User = {
+      id: data.user.id,
+      name: data.user.name,
+      email: data.user.email,
+    };
+    setStoredUser(fresh);
+    return fresh;
+  } catch (err) {
+    console.warn('Could not refresh user from server, using saved copy:', err);
+    return null;
+  }
+  }
