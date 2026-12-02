@@ -4,14 +4,16 @@ import { Footer } from './components/Footer';
 import { Hero } from './components/Hero';
 import { UploadZone } from './components/UploadZone';
 import { AnalysisResults } from './components/AnalysisResults';
+import { DashboardView } from './components/DashboardView';
 import { CompareView } from './components/CompareView';
+import { PricingView } from './components/PricingView';
 import { AboutView } from './components/AboutView';
 import { ContactView } from './components/ContactView';
 import { AuthModal } from './components/AuthModal';
 import { LoginPage } from './components/LoginPage';
 import { Toast } from './components/Toast';
 
-import { AnalysisResult, User } from './types';
+import { AnalysisResult, HistoryItem, User } from './types';
 import { SampleResume } from './data/sampleResumes';
 import { analyzeResumeApi, getStoredUser, setStoredUser, updateUserProfileApi } from './services/api';
 
@@ -62,6 +64,22 @@ export default function App() {
     setActiveTab('analyzer');
   };
 
+  const handleSelectHistoryItem = (item: HistoryItem) => {
+    setCurrentAnalysis(item.analysis);
+    setActiveTab('analyzer');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectPlan = (plan: string) => {
+    if (plan === 'enterprise') {
+      setActiveTab('contact');
+    } else {
+      setActiveTab('analyzer');
+      showToast(`Selected ${plan.charAt(0).toUpperCase() + plan.slice(1)} plan!`);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleLogout = () => {
     setStoredUser(null);
     setUser(null);
@@ -75,7 +93,7 @@ export default function App() {
         <LoginPage
           onLoginSuccess={(u) => {
             setUser(u);
-            showToast(`Signed in successfully!`);
+            showToast('Signed in successfully!');
           }}
         />
         <Toast
@@ -88,7 +106,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-slate-100 font-sans transition-colors duration-300 flex flex-col justify-between selection:bg-[#0877ff] selection:text-white">
+    <div className="min-h-screen bg-[#000000] text-[#f8fafc] font-sans transition-colors duration-300 flex flex-col justify-between selection:bg-[#2563eb] selection:text-white">
       {/* Top Navbar */}
       <Navbar
         activeTab={activeTab}
@@ -149,7 +167,21 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'dashboard' && (
+          <DashboardView
+            onSelectHistoryItem={handleSelectHistoryItem}
+            onStartNewAnalysis={() => {
+              setCurrentAnalysis(null);
+              setPrefillSample(null);
+              setActiveTab('analyzer');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
         {activeTab === 'compare' && <CompareView />}
+
+        {activeTab === 'pricing' && <PricingView onSelectPlan={handleSelectPlan} />}
 
         {activeTab === 'about' && <AboutView />}
 
@@ -157,7 +189,12 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <Footer setActiveTab={setActiveTab} />
+      <Footer
+        setActiveTab={(tab) => {
+          setActiveTab(tab);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
 
       {/* Auth Modal */}
       <AuthModal

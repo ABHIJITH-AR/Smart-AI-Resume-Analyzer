@@ -8,8 +8,6 @@ import {
   Plus,
   Trash2,
   Upload,
-  FileText,
-  FileCheck,
 } from 'lucide-react';
 import { compareResumesApi } from '../services/api';
 import { ComparisonResult } from '../types';
@@ -77,6 +75,10 @@ export const CompareView: React.FC = () => {
 
   const handleRunComparison = async () => {
     setErrorMsg(null);
+    if (resumeSlots.length < 2) {
+      setErrorMsg('Please add at least 2 candidate resumes to run a comparison.');
+      return;
+    }
     if (resumeSlots.some((s) => !s.text.trim())) {
       setErrorMsg('Please ensure all candidate slots contain resume text or uploaded documents.');
       return;
@@ -85,8 +87,9 @@ export const CompareView: React.FC = () => {
     setIsComparing(true);
     try {
       const formattedSlots = resumeSlots.map((slot, idx) => ({
-        ...slot,
+        id: slot.id,
         name: slot.name.trim() || `Candidate #${idx + 1}`,
+        resumeText: slot.text,
       }));
 
       const result = await compareResumesApi({
@@ -104,12 +107,12 @@ export const CompareView: React.FC = () => {
   return (
     <div className="w-full max-w-6xl mx-auto px-4 py-8 space-y-8">
       {/* Header */}
-      <div className="p-8 rounded-3xl bg-[#0d0d0d] border border-[#262626] text-white shadow-xl space-y-3">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#0877ff]/15 text-[#0877ff] border border-[#0877ff]/30">
-          <Layers className="w-4 h-4 text-[#0877ff]" />
+      <div className="p-8 rounded-2xl bg-[#0d0d0d] border border-[#262626] text-white shadow-sm space-y-3">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-[#3b82f6]/15 text-[#3b82f6] border border-[#3b82f6]/30">
+          <Layers className="w-4 h-4 text-[#3b82f6]" />
           Side-By-Side Resume Benchmarking
         </div>
-        <h2 className="text-3xl font-black">Multiple Resume Comparison</h2>
+        <h2 className="text-3xl font-extrabold text-[#ffffff]">Multiple Resume Comparison</h2>
         <p className="text-sm text-slate-400 max-w-2xl">
           Evaluate 2 to 3 versions of your resume or compare candidate CVs to see which candidate scores highest for ATS compatibility and job fit.
         </p>
@@ -120,10 +123,10 @@ export const CompareView: React.FC = () => {
         {resumeSlots.map((slot, idx) => (
           <div
             key={slot.id}
-            className="p-6 rounded-3xl bg-[#0d0d0d] border border-[#262626] shadow-xl space-y-4"
+            className="p-6 rounded-2xl bg-[#0d0d0d] border border-[#262626] hover:border-[#3b82f6]/40 shadow-sm space-y-4 transition-all"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#0877ff] flex items-center gap-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#3b82f6] flex items-center gap-1.5">
                 {slot.name.trim() || `Candidate Resume #${idx + 1}`}
               </span>
               <div className="flex items-center gap-1">
@@ -158,7 +161,7 @@ export const CompareView: React.FC = () => {
                 value={slot.name}
                 onChange={(e) => handleSlotChange(idx, 'name', e.target.value)}
                 placeholder={`Candidate #${idx + 1} Name`}
-                className="w-full px-3.5 py-2 rounded-xl border border-[#262626] bg-black text-sm font-semibold text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0877ff]/50"
+                className="w-full px-3.5 py-2 rounded-xl border border-[#262626] bg-[#000000] text-sm font-semibold text-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/50"
               />
             </div>
 
@@ -171,7 +174,7 @@ export const CompareView: React.FC = () => {
               <input
                 type="file"
                 accept=".pdf,.doc,.docx,.txt"
-                ref={(el) => (fileInputRefs.current[slot.id] = el)}
+                ref={(el) => { fileInputRefs.current[slot.id] = el; }}
                 onChange={(e) => {
                   if (e.target.files && e.target.files[0]) {
                     handleFileUpload(idx, e.target.files[0]);
@@ -185,13 +188,13 @@ export const CompareView: React.FC = () => {
                   type="button"
                   disabled={slot.loading}
                   onClick={() => fileInputRefs.current[slot.id]?.click()}
-                  className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#0877ff]/50 bg-[#0877ff]/10 text-[#0877ff] hover:bg-[#0877ff]/20 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#3b82f6]/50 bg-[#3b82f6]/10 text-[#3b82f6] hover:bg-[#3b82f6]/20 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   {slot.loading ? (
-                    <div className="w-4 h-4 border-2 border-[#0877ff] border-t-transparent rounded-full animate-spin" />
+                    <div className="w-4 h-4 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
                   ) : (
                     <>
-                      <Upload className="w-4 h-4 text-[#0877ff]" />
+                      <Upload className="w-4 h-4 text-[#3b82f6]" />
                       <span>Upload PDF / DOCX / TXT</span>
                     </>
                   )}
@@ -203,7 +206,7 @@ export const CompareView: React.FC = () => {
                 value={slot.text}
                 onChange={(e) => handleSlotChange(idx, 'text', e.target.value)}
                 placeholder="Or paste resume content here..."
-                className="w-full p-3 rounded-xl border border-[#262626] bg-black text-xs font-mono text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0877ff]/50"
+                className="w-full p-3 rounded-xl border border-[#262626] bg-[#000000] text-xs font-mono text-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/50"
               />
             </div>
           </div>
@@ -214,7 +217,7 @@ export const CompareView: React.FC = () => {
         <div className="text-center">
           <button
             onClick={handleAddSlot}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-[#0877ff] bg-black border border-[#262626] hover:border-[#0877ff] transition-colors shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-[#3b82f6] bg-[#0d0d0d] border border-[#262626] hover:border-[#3b82f6]/50 hover:scale-105 transition-all shadow-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Add Another Candidate Resume
@@ -223,8 +226,8 @@ export const CompareView: React.FC = () => {
       )}
 
       {/* Target Job Description Input */}
-      <div className="p-6 rounded-3xl bg-[#0d0d0d] border border-[#262626] shadow-xl space-y-3">
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
+      <div className="p-6 rounded-2xl bg-[#0d0d0d] border border-[#262626] shadow-sm space-y-3">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
           Target Job Description (Optional Benchmark Target)
         </label>
         <textarea
@@ -232,12 +235,12 @@ export const CompareView: React.FC = () => {
           value={jobDescription}
           onChange={(e) => setJobDescription(e.target.value)}
           placeholder="Paste job description to benchmark all candidate resumes against the same role..."
-          className="w-full p-3.5 rounded-xl border border-[#262626] bg-black text-xs sm:text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0877ff]/50"
+          className="w-full p-3.5 rounded-xl border border-[#262626] bg-[#000000] text-xs sm:text-sm text-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/50"
         />
       </div>
 
       {errorMsg && (
-        <div className="p-4 rounded-xl bg-red-950/80 border border-red-800 text-red-300 text-xs flex items-center gap-2">
+        <div className="p-4 rounded-xl bg-red-950/80 border border-red-800 text-red-400 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -247,7 +250,7 @@ export const CompareView: React.FC = () => {
       <button
         onClick={handleRunComparison}
         disabled={isComparing}
-        className="w-full py-4 rounded-2xl text-base font-bold text-white bg-[#0877ff] hover:bg-[#0062d6] shadow-xl shadow-[#0877ff]/25 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+        className="w-full px-8 py-4 rounded-xl text-base font-bold text-white bg-[#2563eb] hover:bg-[#1d4ed8] shadow-lg shadow-[#2563eb]/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
       >
         {isComparing ? (
           <>
@@ -264,14 +267,14 @@ export const CompareView: React.FC = () => {
 
       {/* Comparison Results Card */}
       {comparison && (
-        <div className="p-8 rounded-3xl bg-[#0d0d0d] border border-[#262626] shadow-2xl space-y-6">
+        <div className="p-8 rounded-2xl bg-[#0d0d0d] border border-[#262626] shadow-2xl space-y-6">
           {/* Winner Banner */}
-          <div className="p-6 rounded-2xl bg-[#0877ff]/10 border border-[#0877ff]/30 space-y-2">
-            <div className="flex items-center gap-2 text-[#0877ff] font-bold text-sm uppercase tracking-wider">
-              <Trophy className="w-5 h-5 text-[#0877ff]" />
+          <div className="p-6 rounded-2xl bg-[#3b82f6]/10 border border-[#3b82f6]/30 space-y-2">
+            <div className="flex items-center gap-2 text-[#3b82f6] font-bold text-sm uppercase tracking-wider">
+              <Trophy className="w-5 h-5 text-[#3b82f6]" />
               Highest Scoring Resume Selected:
             </div>
-            <h3 className="text-2xl font-black text-white">
+            <h3 className="text-2xl font-extrabold text-[#ffffff]">
               {comparison.winnerId}
             </h3>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -286,8 +289,8 @@ export const CompareView: React.FC = () => {
                 key={r.id}
                 className={`p-5 rounded-2xl border ${
                   r.name === comparison.winnerId || r.id === comparison.winnerId
-                    ? 'border-[#0877ff] bg-[#0877ff]/15'
-                    : 'border-[#262626] bg-black'
+                    ? 'border-[#3b82f6] bg-[#3b82f6]/15'
+                    : 'border-[#262626] bg-[#000000]'
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
@@ -295,7 +298,7 @@ export const CompareView: React.FC = () => {
                     {r.name}
                   </h4>
                   {(r.name === comparison.winnerId || r.id === comparison.winnerId) && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0877ff] text-white">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#3b82f6] text-white">
                       ★ Winner
                     </span>
                   )}
@@ -304,11 +307,11 @@ export const CompareView: React.FC = () => {
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between">
                     <span className="text-slate-400">ATS Score:</span>
-                    <span className="font-bold text-[#0877ff]">{r.atsScore}/100</span>
+                    <span className="font-bold text-[#3b82f6]">{r.atsScore}/100</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400">Quality Index:</span>
-                    <span className="font-bold text-blue-400">{r.qualityScore}/100</span>
+                    <span className="font-bold text-[#f8fafc]">{r.qualityScore}/100</span>
                   </div>
                   {r.matchPercentage !== undefined && (
                     <div className="flex justify-between">
@@ -323,13 +326,13 @@ export const CompareView: React.FC = () => {
 
           {/* Key Differences */}
           <div className="space-y-3 pt-4 border-t border-[#262626]">
-            <h4 className="text-sm font-bold text-white uppercase tracking-wider">
+            <h4 className="text-sm font-extrabold text-[#ffffff] uppercase tracking-wider">
               Key Strategic Differences Identified
             </h4>
             <ul className="space-y-2">
               {comparison.keyDifferences.map((diff, idx) => (
                 <li key={idx} className="flex items-start gap-2 text-xs sm:text-sm text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-[#0877ff] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-[#3b82f6] shrink-0 mt-0.5" />
                   <span>{diff}</span>
                 </li>
               ))}

@@ -102,7 +102,7 @@ const AnalysisSchema = new mongoose.Schema({
 const MongoUser = mongoose.models.User || mongoose.model("User", UserSchema);
 const MongoAnalysis = mongoose.models.ResumeAnalysis || mongoose.model("ResumeAnalysis", AnalysisSchema);
 
-const DEFAULT_AI_MODEL = process.env.AI_MODEL || "gemini-3.6-flash";
+const DEFAULT_AI_MODEL = process.env.AI_MODEL || "gemini-4-hydrogen";
 
 // Initialize AI SDK
 const getAIClient = () => {
@@ -528,7 +528,6 @@ Return a valid JSON object matching this schema strictly:
         contents: prompt,
         config: {
           responseMimeType: "application/json",
-          temperature: 0.3,
         },
       });
 
@@ -671,7 +670,6 @@ Respond strictly with valid JSON in this format:
         contents: prompt,
         config: {
           responseMimeType: "application/json",
-          temperature: 0.2,
         },
       });
 

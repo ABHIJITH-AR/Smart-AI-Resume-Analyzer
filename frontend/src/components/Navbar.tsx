@@ -2,15 +2,15 @@ import React, { useState, useEffect } from 'react';
 import {
   FileText,
   Sparkles,
+  BarChart3,
   Layers,
+  CreditCard,
   Info,
   Mail,
   User as UserIcon,
   LogOut,
   Menu,
   X,
-  Settings,
-  Edit3,
   Check,
   AlertCircle,
 } from 'lucide-react';
@@ -53,7 +53,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navItems = [
     { id: 'home', label: 'Home', icon: FileText },
     { id: 'analyzer', label: 'Analyzer', icon: Sparkles },
+    { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
     { id: 'compare', label: 'Compare', icon: Layers },
+    { id: 'pricing', label: 'Pricing', icon: CreditCard },
     { id: 'about', label: 'About', icon: Info },
     { id: 'contact', label: 'Contact', icon: Mail },
   ];
@@ -93,14 +95,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setActiveTab('home')}
             className="flex items-center gap-3 cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#0877ff] p-0.5 shadow-md shadow-[#0877ff]/20 group-hover:scale-105 transition-transform duration-200">
+            <div className="w-10 h-10 rounded-xl bg-[#3b82f6] p-0.5 shadow-md shadow-[#3b82f6]/20 group-hover:scale-105 transition-transform duration-200">
               <div className="w-full h-full bg-black rounded-[10px] flex items-center justify-center">
-                <FileText className="w-5 h-5 text-[#0877ff] group-hover:rotate-6 transition-transform" />
+                <FileText className="w-5 h-5 text-[#3b82f6] group-hover:rotate-6 transition-transform" />
               </div>
             </div>
 
             <div>
-              <span className="text-lg font-bold text-[#0877ff]">
+              <span className="text-lg font-extrabold text-[#3b82f6]">
                 Smart AI
               </span>
               <span className="text-lg font-extrabold text-white ml-1">
@@ -110,7 +112,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -118,13 +120,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-[#0877ff]/15 text-[#0877ff] font-semibold border border-[#0877ff]/30 shadow-sm'
-                      : 'text-slate-300 hover:text-white hover:bg-[#171717]'
+                      ? 'bg-[#3b82f6]/15 text-[#3b82f6] font-semibold border border-[#3b82f6]/30 shadow-sm'
+                      : 'text-slate-400 hover:text-white hover:bg-[#171717]'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-[#0877ff]' : ''}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-[#3b82f6]' : ''}`} />
                   {item.label}
                 </button>
               );
@@ -132,15 +134,15 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           {/* Right Actions */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3">
             {/* User Profile / Auth */}
             {user ? (
               <div className="relative pl-2 border-l border-[#262626]">
                 <button
                   onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#0d0d0d] hover:bg-[#171717] border border-[#262626] transition-colors"
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#0d0d0d] hover:bg-[#171717] border border-[#262626] transition-colors cursor-pointer"
                 >
-                  <div className="w-8 h-8 rounded-full bg-[#0877ff] text-white flex items-center justify-center font-bold text-xs shadow-md">
+                  <div className="w-8 h-8 rounded-full bg-[#3b82f6] text-white flex items-center justify-center font-bold text-xs shadow-md">
                     {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                   </div>
                   <span className="text-xs font-semibold text-slate-200 max-w-[120px] truncate">
@@ -152,7 +154,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {profileDropdownOpen && (
                   <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#0d0d0d] border border-[#262626] shadow-2xl p-2 z-50 animate-fadeIn space-y-1">
                     <div className="px-3.5 py-3 border-b border-[#262626] flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[#0877ff] text-white flex items-center justify-center font-bold text-sm shadow-md shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#3b82f6] text-white flex items-center justify-center font-bold text-sm shadow-md shrink-0">
                         {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -168,9 +170,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setShowProfileModal(true);
                         setProfileDropdownOpen(false);
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-[#171717] transition-colors"
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-[#171717] transition-colors cursor-pointer"
                     >
-                      <UserIcon className="w-4 h-4 text-[#0877ff]" />
+                      <UserIcon className="w-4 h-4 text-[#3b82f6]" />
                       <span>My Profile</span>
                     </button>
 
@@ -179,7 +181,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setProfileDropdownOpen(false);
                         onLogout();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-950/50 transition-colors"
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-950/50 transition-colors cursor-pointer"
                     >
                       <LogOut className="w-4 h-4" />
                       <span>Sign Out</span>
@@ -190,19 +192,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             ) : (
               <button
                 onClick={onOpenAuth}
-                className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-[#171717] rounded-lg transition-colors border border-[#262626]"
+                className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-[#171717] rounded-lg transition-colors border border-[#262626] cursor-pointer"
               >
-                <UserIcon className="w-4 h-4 text-[#0877ff]" />
+                <UserIcon className="w-4 h-4 text-[#3b82f6]" />
                 Sign In
               </button>
             )}
           </div>
 
           {/* Mobile Menu Toggle Button */}
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-300 hover:bg-slate-800"
+              className="p-2 rounded-lg text-slate-300 hover:bg-[#171717] cursor-pointer"
+              aria-label="Toggle menu"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -212,30 +215,30 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Profile Modal */}
       {showProfileModal && user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-          <div className="relative w-full max-w-md rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl p-6 sm:p-8 space-y-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+          <div className="relative w-full max-w-md rounded-2xl bg-[#0d0d0d] border border-[#262626] shadow-2xl p-6 sm:p-8 space-y-6">
             <button
               onClick={() => setShowProfileModal(false)}
-              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white rounded-lg hover:bg-[#171717] cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-500 via-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold text-xl shadow-lg shrink-0">
+            <div className="flex items-center gap-3 border-b border-[#262626] pb-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#3b82f6] flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-[#3b82f6]/25 shrink-0">
                 {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">My Profile</h3>
+                <h3 className="text-xl font-extrabold text-white">My Profile</h3>
                 <p className="text-xs text-slate-400">View and update your personal account details</p>
               </div>
             </div>
 
             {/* Profile Info Summary */}
-            <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/60 space-y-2">
+            <div className="p-3.5 rounded-2xl bg-[#000000] border border-[#262626] space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-400 font-medium">User Account ID</span>
-                <span className="font-mono text-blue-400 font-semibold">{user.id || 'usr-registered'}</span>
+                <span className="font-mono text-[#3b82f6] font-semibold">{user.id || 'usr-registered'}</span>
               </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-400 font-medium">Account Status</span>
@@ -247,7 +250,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Full Name
                 </label>
                 <input
@@ -255,12 +258,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-slate-800 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#262626] bg-[#000000] text-sm text-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/50"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Email Address
                 </label>
                 <input
@@ -268,19 +271,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                   required
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-slate-800 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#262626] bg-[#000000] text-sm text-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#3b82f6]/50"
                 />
               </div>
 
               {profileError && (
-                <div className="p-3 rounded-xl bg-red-950 border border-red-800 text-red-300 text-xs font-bold flex items-center gap-2">
+                <div className="p-3 rounded-xl bg-red-950 border border-red-800 text-red-400 text-xs font-bold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
                   <span>{profileError}</span>
                 </div>
               )}
 
               {savedSuccess ? (
-                <div className="p-3 rounded-xl bg-emerald-950 border border-emerald-800 text-emerald-300 text-xs font-bold flex items-center justify-center gap-2">
+                <div className="p-3 rounded-xl bg-emerald-950 border border-emerald-800 text-emerald-400 text-xs font-bold flex items-center justify-center gap-2">
                   <Check className="w-4 h-4 text-emerald-400" />
                   <span>Profile updated successfully!</span>
                 </div>
@@ -289,13 +292,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowProfileModal(false)}
-                    className="flex-1 py-2.5 rounded-xl border border-slate-700 text-slate-300 text-xs font-semibold hover:bg-slate-800"
+                    className="flex-1 py-2.5 rounded-xl border border-[#262626] text-slate-300 text-xs font-semibold hover:bg-[#171717] cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500 shadow-md shadow-blue-600/20"
+                    className="flex-1 py-2.5 rounded-xl bg-[#2563eb] text-white text-xs font-semibold hover:bg-[#1d4ed8] shadow-md shadow-[#2563eb]/20 cursor-pointer"
                   >
                     Save Changes
                   </button>
@@ -303,7 +306,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </form>
 
-            <div className="border-t border-slate-800 pt-4 flex justify-between items-center">
+            <div className="border-t border-[#262626] pt-4 flex justify-between items-center">
               <span className="text-xs text-slate-400">Account Security</span>
               <button
                 type="button"
@@ -311,7 +314,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowProfileModal(false);
                   onLogout();
                 }}
-                className="text-xs text-red-400 font-semibold hover:underline flex items-center gap-1"
+                className="text-xs text-red-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Sign Out
@@ -323,7 +326,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Dropdown Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-slate-800 bg-slate-900/95 backdrop-blur-lg px-4 pt-2 pb-4 space-y-1">
+        <div className="lg:hidden border-b border-[#262626] bg-[#0d0d0d]/95 backdrop-blur-lg px-4 pt-2 pb-4 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -334,21 +337,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setActiveTab(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-blue-950 text-blue-400 font-semibold'
-                    : 'text-slate-300 hover:bg-slate-800'
+                    ? 'bg-[#3b82f6]/15 text-[#3b82f6] font-semibold border border-[#3b82f6]/30'
+                    : 'text-slate-300 hover:bg-[#171717]'
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className={`w-5 h-5 ${isActive ? 'text-[#3b82f6]' : ''}`} />
                 {item.label}
               </button>
             );
           })}
 
-          <div className="pt-3 border-t border-slate-800 flex flex-col gap-2">
+          <div className="pt-3 border-t border-[#262626] flex flex-col gap-2">
             {user ? (
-              <div className="space-y-2 pt-2 border-t border-slate-800">
+              <div className="space-y-2 pt-2 border-t border-[#262626]">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-sm font-medium text-slate-200 truncate">
                     {user.name}
@@ -360,7 +363,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setShowProfileModal(true);
                       setMobileMenuOpen(false);
                     }}
-                    className="text-xs text-blue-400 font-semibold hover:underline"
+                    className="text-xs text-[#3b82f6] font-semibold hover:underline cursor-pointer"
                   >
                     My Profile
                   </button>
@@ -370,7 +373,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onLogout();
                     setMobileMenuOpen(false);
                   }}
-                  className="w-full text-left text-xs text-red-400 font-semibold py-1 hover:underline flex items-center gap-1"
+                  className="w-full text-left text-xs text-red-400 font-semibold py-1 hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   Sign Out
@@ -382,7 +385,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onOpenAuth();
                   setMobileMenuOpen(false);
                 }}
-                className="w-full text-center py-2 text-sm font-semibold text-slate-200 border border-slate-700 rounded-lg"
+                className="w-full text-center py-2 text-sm font-semibold text-slate-200 border border-[#262626] rounded-lg cursor-pointer"
               >
                 Sign In / Register
               </button>
@@ -393,4 +396,3 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
   );
 };
-

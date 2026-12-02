@@ -1,15 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Sparkles,
-  ShieldCheck,
-  Zap,
-  HelpCircle,
-  ChevronDown,
-  Layers,
-  CheckCircle2,
-  Cpu,
-  FileCheck2,
-} from 'lucide-react';
+import { HelpCircle, ChevronDown, Cpu } from 'lucide-react';
 
 export const AboutView: React.FC = () => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -41,77 +31,77 @@ export const AboutView: React.FC = () => {
     <div className="w-full max-w-5xl mx-auto px-4 py-8 space-y-12">
       {/* Hero Header */}
       <div className="text-center space-y-4 max-w-3xl mx-auto">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
-          <Cpu className="w-4 h-4 text-purple-500" />
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-[#0d0d0d] text-slate-300 border border-[#262626]">
+          <Cpu className="w-4 h-4 text-[#3b82f6]" />
           The Science Behind Smart AI Resume Analyzer
         </div>
-        <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white">
-          Beating the ATS Gatekeepers with AI Precision
+        <h2 className="text-3xl sm:text-4xl font-extrabold text-[#ffffff]">
+          Beating the ATS Gatekeepers with <span className="text-[#3b82f6]">AI Precision</span>
         </h2>
-        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
           Over 75% of job applications are filtered out by automated ATS scanners before a human recruiter ever sees them. Smart AI Resume Analyzer bridges that gap with real-time feedback.
         </p>
       </div>
 
       {/* How It Works Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xl space-y-3">
-          <div className="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-lg">
+        <div className="p-6 rounded-2xl bg-[#0d0d0d] hover:bg-[#171717] border border-[#262626] hover:border-[#3b82f6]/40 shadow-sm space-y-3 transition-all">
+          <div className="w-8 h-8 rounded-lg bg-[#3b82f6]/15 text-[#3b82f6] flex items-center justify-center font-extrabold text-sm">
             1
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
-            Document Parsing & Token Extraction
+          <h3 className="text-base font-extrabold text-[#ffffff]">
+            Document Parsing &amp; Token Extraction
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-400 leading-relaxed">
             Extracts raw text, bullet hierarchies, dates, contact details, and technical skill matrices cleanly.
           </p>
         </div>
 
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xl space-y-3">
-          <div className="w-10 h-10 rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-lg">
+        <div className="p-6 rounded-2xl bg-[#0d0d0d] hover:bg-[#171717] border border-[#262626] hover:border-[#3b82f6]/40 shadow-sm space-y-3 transition-all">
+          <div className="w-8 h-8 rounded-lg bg-[#3b82f6]/15 text-[#3b82f6] flex items-center justify-center font-extrabold text-sm">
             2
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-extrabold text-[#ffffff]">
             Advanced AI Evaluation
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-400 leading-relaxed">
             Evaluates quantification, action verb strength, grammar consistency, and section completeness.
           </p>
         </div>
 
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xl space-y-3">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-lg">
+        <div className="p-6 rounded-2xl bg-[#0d0d0d] hover:bg-[#171717] border border-[#262626] hover:border-[#3b82f6]/40 shadow-sm space-y-3 transition-all">
+          <div className="w-8 h-8 rounded-lg bg-[#3b82f6]/15 text-[#3b82f6] flex items-center justify-center font-extrabold text-sm">
             3
           </div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-extrabold text-[#ffffff]">
             Actionable Optimization Roadmap
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-400 leading-relaxed">
             Generates specific bullet point rewrites, missing skill recommendations, and job match alignment advice.
           </p>
         </div>
       </div>
 
       {/* FAQ Accordion */}
-      <div className="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xl space-y-6">
-        <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <HelpCircle className="w-5 h-5 text-blue-600" />
+      <div className="p-6 sm:p-8 rounded-2xl bg-[#0d0d0d] border border-[#262626] shadow-sm space-y-6">
+        <h3 className="text-xl font-extrabold text-[#ffffff] flex items-center gap-2">
+          <HelpCircle className="w-5 h-5 text-[#3b82f6]" />
           Frequently Asked Questions
         </h3>
 
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="divide-y divide-[#262626]">
           {faqs.map((faq, idx) => (
             <div key={idx} className="py-4">
               <button
                 onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                className="w-full flex items-center justify-between text-left font-bold text-sm sm:text-base text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                className="w-full flex items-center justify-between text-left font-bold text-sm sm:text-base text-[#f8fafc] hover:text-[#3b82f6] transition-colors cursor-pointer"
               >
                 <span>{faq.q}</span>
-                <ChevronDown className={`w-5 h-5 transition-transform ${openFaq === idx ? 'rotate-180 text-blue-600' : 'text-slate-400'}`} />
+                <ChevronDown className={`w-5 h-5 transition-transform shrink-0 ${openFaq === idx ? 'rotate-180 text-[#3b82f6]' : 'text-slate-400'}`} />
               </button>
 
               {openFaq === idx && (
-                <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed pl-1">
+                <p className="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed pl-1">
                   {faq.a}
                 </p>
               )}
