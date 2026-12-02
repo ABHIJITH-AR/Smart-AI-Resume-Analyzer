@@ -180,6 +180,7 @@ export async function analyzeResumeApi(params: {
   targetRole?: string;
   targetSeniority?: string;
   jobDescription?: string;
+  userId?: string;
 }): Promise<AnalysisResult> {
   let result: AnalysisResult;
 
@@ -350,7 +351,7 @@ export async function syncLocalUsersToServer(): Promise<void> {
     if (!localUsers || localUsers.length === 0) return;
 
     for (const lu of localUsers) {
-      if (!lu.email) continue;
+      if (!lu.email || !lu.password) continue;
       await fetch(`${API_BASE}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -391,7 +392,7 @@ export async function loginUserApi(email: string, password?: string): Promise<Us
       }
     }
   } catch (err: any) {
-    if (err.message && (err.message.includes('Account not found') || err.message.includes('Incorrect password') || err.message.includes('Please register'))) {
+    if (err.message && (err.message.includes('Account not found') || err.message.includes('Incorrect password') || err.message.includes('Please register') || err.message.includes('is required'))) {
       throw err;
     }
   }
@@ -401,7 +402,7 @@ export async function loginUserApi(email: string, password?: string): Promise<Us
   const found = localUsers.find((u) => u.email.toLowerCase().trim() === normalizedEmail);
 
   if (found) {
-    if (password && found.password && found.password.trim() !== password.trim()) {
+    if (!password || !found.password || found.password.trim() !== password.trim()) {
       throw new Error('Incorrect password. Please check your credentials.');
     }
 
