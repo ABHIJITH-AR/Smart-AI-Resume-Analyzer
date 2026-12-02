@@ -15,7 +15,7 @@ import { Toast } from './components/Toast';
 
 import { AnalysisResult, HistoryItem, User } from './types';
 import { SampleResume } from './data/sampleResumes';
-import { analyzeResumeApi, getStoredUser, setStoredUser, updateUserProfileApi } from './services/api';
+import { analyzeResumeApi, getStoredUser, setStoredUser, updateUserProfileApi, refreshStoredUser } from './services/api';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>('home');
@@ -30,6 +30,16 @@ export default function App() {
   // Enforce dark mode permanently on root
   useEffect(() => {
     document.documentElement.classList.add('dark');
+  }, []);
+
+  // On every page load, get the latest name/email from the server
+  // so changes made on another device show up after a refresh.
+  useEffect(() => {
+    if (!user) return;
+    refreshStoredUser().then((fresh) => {
+      if (fresh) setUser(fresh);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
