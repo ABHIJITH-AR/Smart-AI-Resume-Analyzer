@@ -34,6 +34,16 @@ export const setStoredUser = (user: User | null) => {
   }
 };
 
+// Login token from the server; sent with requests that touch the signed-in account
+const getAuthHeaders = (): Record<string, string> => {
+  try {
+    const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+};
+
 export const getHistory = (): HistoryItem[] => {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.HISTORY);
@@ -323,7 +333,7 @@ export async function updateUserProfileApi(oldEmail: string, updatedUser: User):
   try {
     const res = await fetch(`${API_BASE}/api/auth/update-profile`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({
         id: updatedUser.id,
         oldEmail,
@@ -383,6 +393,7 @@ export async function loginUserApi(email: string, password?: string): Promise<Us
 
     if (res.ok) {
       const data = await res.json();
+      if (data.token) localStorage.setItem(STORAGE_KEYS.TOKEN, data.token);
       setStoredUser(data.user);
       return data.user;
     } else if (res.status === 400 || res.status === 401) {
@@ -484,8 +495,7 @@ export async function refreshStoredUser(): Promise<User | null> {
   if (!saved) return null;
 
   try {
-    const params = new URLSearchParams({ id: saved.id || '', email: saved.email || '' });
-    const res = await fetch(`${API_BASE}/api/auth/me?${params.toString()}`);
+    const res = await fetch(`${API_BASE}/api/auth/me`, { headers: getAuthHeaders() });
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.user) return null;

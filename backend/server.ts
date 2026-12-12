@@ -5,9 +5,65 @@ import cors from "cors";
 import fs from "fs";
 import { GoogleGenAI, Type } from "@google/genai";
 import mongoose from "mongoose";
+import crypto from "crypto";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+
+// ---- Password hashing (scrypt, built into Node) and signed login tokens (HMAC) ----
+if (!process.env.JWT_SECRET) {
+  console.warn("JWT_SECRET is not set. A temporary secret is used, so everyone must sign in again after a restart.");
+}
+const TOKEN_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString("hex");
+const TOKEN_LIFETIME_MS = 7 * 24 * 3600 * 1000;
+
+const hashPassword = (password: string): string => {
+  const salt = crypto.randomBytes(16).toString("hex");
+  return `scrypt:${salt}:${crypto.scryptSync(password, salt, 64).toString("hex")}`;
+};
+
+const isHashedPassword = (stored?: string): boolean => Boolean(stored && stored.startsWith("scrypt:"));
+
+const verifyPassword = (password: string, stored: string): boolean => {
+  const parts = stored.split(":");
+  if (parts.length !== 3) return false;
+  const derived = crypto.scryptSync(password, parts[1], 64);
+  const original = Buffer.from(parts[2], "hex");
+  return derived.length === original.length && crypto.timingSafeEqual(derived, original);
+};
+
+const signToken = (userId: string): string => {
+  const payload = Buffer.from(JSON.stringify({ sub: userId, exp: Date.now() + TOKEN_LIFETIME_MS })).toString("base64url");
+  const signature = crypto.createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+  return `${payload}.${signature}`;
+};
+
+// Returns the user id inside a valid, unexpired token, or null
+const readToken = (token: string): string | null => {
+  try {
+    const [payload, signature] = token.split(".");
+    if (!payload || !signature) return null;
+    const expected = crypto.createHmac("sha256", TOKEN_SECRET).update(payload).digest("base64url");
+    if (signature.length !== expected.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
+    if (!data.sub || !data.exp || data.exp < Date.now()) return null;
+    return String(data.sub);
+  } catch {
+    return null;
+  }
+};
+
+const requireAuth = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  const header = req.headers.authorization || "";
+  const userId = header.startsWith("Bearer ") ? readToken(header.slice(7)) : null;
+  if (!userId) {
+    res.status(401).json({ error: "Please sign in again." });
+    return;
+  }
+  (req as any).userId = userId;
+  next();
+};
 
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
@@ -371,12 +427,25 @@ app.post("/api/auth/login", async (req, res) => {
       return;
     }
     if (!existing.password || !String(existing.password).trim()) {
-      res.status(401).json({ error: "This account has no password set. Please register again with the same email to set a password." });
+      res.status(401).json({ error: "This account has no password set. Please contact the site admin to reset it." });
       return;
     }
-    if (String(existing.password).trim() !== normalizedPassword) {
+    const storedPassword = String(existing.password).trim();
+    const passwordOk = isHashedPassword(storedPassword)
+      ? verifyPassword(normalizedPassword, storedPassword)
+      : storedPassword === normalizedPassword; // old plain-text account: checked once, then upgraded below
+    if (!passwordOk) {
       res.status(401).json({ error: "Incorrect password. Please check your password and try again." });
       return;
+    }
+
+    // Upgrade an old plain-text password to a hash the first time it is used correctly
+    if (!isHashedPassword(storedPassword)) {
+      existing = { ...existing, password: hashPassword(normalizedPassword) };
+      upsertLocalUser(existing);
+      if (existsInMongo && mongoose.connection.readyState === 1) {
+        MongoUser.updateOne({ id: existing.id } as any, { $set: { password: existing.password } } as any).catch(() => {});
+      }
     }
 
     // Accounts that exist only locally get copied into MongoDB in the background
@@ -388,7 +457,7 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     res.json({
-      token: "mock-jwt-token-" + Date.now(),
+      token: signToken(existing.id),
       user: {
         id: existing.id,
         name: existing.name,
@@ -401,15 +470,12 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
-app.get("/api/auth/me", async (req, res) => {
+app.get("/api/auth/me", requireAuth, async (req, res) => {
   try {
     await connectMongoDB(MONGO_WAIT_MS);
-    const id = String(req.query.id || "");
-    const email = String(req.query.email || "").toLowerCase().trim();
-    if (!id && !email) {
-      res.status(400).json({ error: "id or email is required" });
-      return;
-    }
+    // Only the signed-in user's own record is returned
+    const id = String((req as any).userId);
+    const email = "";
 
     let user: StoredUser | undefined;
     if (mongoose.connection.readyState === 1) {
@@ -437,16 +503,14 @@ app.get("/api/auth/me", async (req, res) => {
   }
 });
 
-app.post("/api/auth/update-profile", async (req, res) => {
+app.post("/api/auth/update-profile", requireAuth, async (req, res) => {
   try {
     await connectMongoDB(MONGO_WAIT_MS);
-    const { id, oldEmail, name, email } = req.body || {};
+    // Only the signed-in user's own account can be changed; the id comes from the token, not the body
+    const { name, email } = req.body || {};
+    const id = String((req as any).userId);
+    const lookupEmail = "";
 
-    const lookupEmail = String(oldEmail || email || "").toLowerCase().trim();
-    if (!id && !lookupEmail) {
-      res.status(400).json({ error: "User ID or email is required" });
-      return;
-    }
 
     // 1) Find the current record (database first, then local cache)
     let current: StoredUser | undefined;
@@ -561,29 +625,8 @@ app.post("/api/auth/register", async (req, res) => {
       }
     }
 
+    // Registering never changes an existing account's password (that would let anyone take over an account)
     if (existing) {
-      if (!existing.password || !String(existing.password).trim()) {
-        // Old account that was created without a password (it could be opened with ANY password).
-        // Registering again with the same email gives it a real password from now on.
-        existing.password = normalizedPassword;
-        if (!registeredUsersStore.includes(existing)) registeredUsersStore.push(existing);
-        saveRegisteredUsersToDisk(registeredUsersStore);
-        let savedToDatabase = false;
-        if (mongoose.connection.readyState === 1) {
-          try {
-            await MongoUser.updateOne({ email: normalizedEmail } as any, { $set: { password: normalizedPassword } } as any);
-            savedToDatabase = true;
-          } catch (err) {
-            console.error("Error saving password to MongoDB:", err);
-          }
-        }
-        res.json({
-          message: "Password set for your existing account. Please sign in with your email and password.",
-          savedToDatabase,
-          user: { id: existing.id, name: existing.name, email: existing.email },
-        });
-        return;
-      }
       res.status(400).json({ error: "An account with this email already exists. Please sign in." });
       return;
     }
@@ -591,7 +634,7 @@ app.post("/api/auth/register", async (req, res) => {
       id: "usr-" + Date.now(),
       name,
       email: normalizedEmail,
-      password: normalizedPassword,
+      password: hashPassword(normalizedPassword),
     };
     registeredUsersStore.push(newUser);
     saveRegisteredUsersToDisk(registeredUsersStore);
